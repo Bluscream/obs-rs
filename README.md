@@ -47,7 +47,25 @@ the OBS Studio uninstall registry key.
 | `/`                      | `obs-rs` — the safe Rust wrapper crate           |
 | `/obs-sys-rs`            | Raw `bindgen` bindings against `<obs/obs.h>`     |
 | `/plugins/avatar-plugin` | Renders an avatar driven by keyboard/mouse input |
+| `/plugins/frontend-dock-example` | Qt dock (via `qtrs`) + frontend streaming events |
 | `/scripts`               | Python helpers (`obsws-python`) for OBS testing  |
+
+### Frontend API
+
+The `frontend-api` feature of `obs-rs` (on by default) wraps
+`obs-frontend-api`, the OBS Studio UI library: frontend events, the
+streaming service (`frontend::stream_target`,
+`frontend::set_custom_stream_target`), docks, the Tools menu and more. It
+turns on the `frontend` feature of `obs-sys-rs`, which generates the
+`obs-frontend-api.h` bindings and links the library. Plugins that only use
+libobs can turn it off with `default-features = false`.
+
+`plugins/frontend-dock-example` shows a dock built with
+[`qtrs`](https://crates.io/crates/qtrs) widgets. OBS owns the
+`QApplication`, so the plugin never creates one; it builds its widget tree
+in `post_load` and drops the Rust wrappers on `Event::Exit`, before OBS
+destroys the main window. Building it needs Qt 6 development files
+(`qmake6` on `PATH`) in addition to the OBS libraries.
 
 ## Usage
 

@@ -722,6 +722,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "frontend-dock-example"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "obs-rs",
+ "qtrs",
+]
+
+[[package]]
 name = "funty"
 version = "2.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1536,6 +1545,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f6d64c71eb498fe9eae14ce4ec935c555749aef511cca85b5568910d6e48001"
 dependencies = [
  "bytemuck",
+]
+
+[[package]]
+name = "qtrs"
+version = "0.5.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8eb6f55adf6ad08dfd3809ad3aaa3c6d04518bff7992cf174ff96b7e0969b599"
+dependencies = [
+ "cxx",
+ "cxx-build",
 ]
 
 [[package]]

@@ -1,0 +1,24 @@
+[package]
+name = "frontend-dock-example"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95.0"
+license = "GPL-2.0"
+description = "Example OBS plugin: a Qt dock built with qtrs plus frontend streaming events."
+publish = false
+
+[dependencies]
+obs-rs = { path = "../..", default-features = false, features = ["frontend-api"] }
+log = "0.4"
+qtrs = "0.5.9"
+
+[features]
+default = ["obs-32"]
+# Pass-through OBS major-version selectors, matching the other plugins.
+obs-30 = ["obs-rs/obs-30"]
+obs-31 = ["obs-rs/obs-31"]
+obs-32 = ["obs-rs/obs-32"]
+
+[lib]
+name = "frontend_dock_example"
+crate-type = ["cdylib"]
