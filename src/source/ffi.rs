@@ -32,6 +32,19 @@ use obs_sys_rs::{
     size_t,
 };
 
+/// The per-instance state behind the `data` pointer OBS passes to every
+/// callback: `create` boxes it and returns `Box::into_raw`, `destroy` frees
+/// it, and libobs passes that same pointer to all callbacks in between.
+///
+/// # Known soundness gap
+///
+/// libobs calls one source's callbacks from several threads (render/tick on
+/// the graphics thread, audio filtering on the audio thread, properties,
+/// updates and input on the UI thread, hotkeys on the hotkey thread), and
+/// nothing here serialises them. The trampolines create `&`/`&mut`
+/// references to the same `DataWrapper` from those threads, so overlapping
+/// calls alias. Fixing this needs an API decision (`&self` callbacks with
+/// interior mutability, or a lock that survives re-entrant callbacks).
 struct DataWrapper<D> {
     data: D,
     #[allow(clippy::type_complexity)]
@@ -46,13 +59,17 @@ impl<D> DataWrapper<D> {
         data: *mut c_void,
     ) {
         for (name, description, func) in callbacks {
-            let id = obs_hotkey_register_source(
-                source,
-                name.as_ptr(),
-                description.as_ptr(),
-                Some(hotkey_callback::<D>),
-                data,
-            );
+            // SAFETY: the caller passes the live source being created and its
+            // `DataWrapper` as `data`; libobs copies the name strings.
+            let id = unsafe {
+                obs_hotkey_register_source(
+                    source,
+                    name.as_ptr(),
+                    description.as_ptr(),
+                    Some(hotkey_callback::<D>),
+                    data,
+                )
+            };
 
             self.hotkey_callbacks.insert(id, func);
         }
@@ -74,7 +91,8 @@ macro_rules! impl_simple_fn_mut {
             pub unsafe extern "C" fn $name<D: $trait>(
                 data: *mut std::os::raw::c_void,
             ) $(-> $ret)? {
-                let wrapper = &mut *data.cast::<DataWrapper<D>>();
+                // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+                let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
                 D::$name(&mut wrapper.data)
             }
         }
@@ -87,7 +105,8 @@ macro_rules! impl_simple_fn_ref {
             pub unsafe extern "C" fn $name<D: $trait>(
                 data: *mut std::os::raw::c_void,
             ) $(-> $ret)? {
-                let wrapper = &*(data as *const DataWrapper<D>);
+                // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+                let wrapper = unsafe { &*data.cast::<DataWrapper<D>>() };
                 D::$name(&wrapper.data)
             }
         }
@@ -113,16 +132,19 @@ pub unsafe extern "C" fn create<D: Sourceable>(
     source: *mut obs_source_t,
 ) -> *mut c_void {
     let mut global = GlobalContext;
-    // this is later forgotten
-    let Some(settings) = DataObj::from_raw_unchecked(settings) else {
+    // SAFETY: libobs passes null or the instance's live settings and keeps its
+    // reference; ours is `forget`-ed below instead of released.
+    let Some(settings) = (unsafe { DataObj::from_raw_unchecked(settings) }) else {
         log::error!(
             "obs handed null settings to source::create for `{}`; aborting create",
             D::get_id().to_string_lossy()
         );
         return std::ptr::null_mut();
     };
-    let mut context = CreatableSourceContext::from_raw(settings, &mut global);
-    let Some(source_context) = SourceRef::from_raw(source) else {
+    // SAFETY: `settings` is forgotten on every path below, never released.
+    let mut context = unsafe { CreatableSourceContext::from_raw(settings, &mut global) };
+    // SAFETY: libobs passes null or the live source being created.
+    let Some(source_context) = (unsafe { SourceRef::from_raw(source) }) else {
         log::error!(
             "obs handed null obs_source_t to source::create for `{}`; aborting create",
             D::get_id().to_string_lossy()
@@ -150,21 +172,27 @@ pub unsafe extern "C" fn create<D: Sourceable>(
 
     let pointer = Box::into_raw(Box::new(wrapper));
 
-    // SAFETY: `pointer` came from `Box::into_raw` and is non-null.
-    (*pointer).register_callbacks(callbacks, source, pointer.cast::<c_void>());
+    // SAFETY: `pointer` came from `Box::into_raw` and is non-null, and
+    // `source` is the live source being created.
+    unsafe { (*pointer).register_callbacks(callbacks, source, pointer.cast::<c_void>()) };
 
     pointer.cast::<c_void>()
 }
 
 pub unsafe extern "C" fn destroy<D>(data: *mut c_void) {
-    let wrapper: Box<DataWrapper<D>> = Box::from_raw(data.cast::<DataWrapper<D>>());
+    // SAFETY: `data` is the `Box::into_raw` pointer `create` returned; libobs
+    // calls `destroy` once, after the last callback.
+    let wrapper: Box<DataWrapper<D>> = unsafe { Box::from_raw(data.cast::<DataWrapper<D>>()) };
     drop(wrapper);
 }
 
 pub unsafe extern "C" fn update<D: UpdateSource>(data: *mut c_void, settings: *mut obs_data_t) {
     let mut global = GlobalContext;
-    let data: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
-    let Some(mut settings) = DataObj::from_raw_unchecked(settings) else {
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let data: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: libobs passes null or the instance's live settings and keeps its
+    // reference; ours is `forget`-ed below instead of released.
+    let Some(mut settings) = (unsafe { DataObj::from_raw_unchecked(settings) }) else {
         log::error!("obs handed null settings to source::update; skipping");
         return;
     };
@@ -176,7 +204,8 @@ pub unsafe extern "C" fn video_render<D: VideoRenderSource>(
     data: *mut std::os::raw::c_void,
     _effect: *mut gs_effect_t,
 ) {
-    let wrapper: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     let mut global = GlobalContext;
     let mut render = VideoRenderContext;
     D::video_render(&mut wrapper.data, &mut global, &mut render);
@@ -190,7 +219,8 @@ pub unsafe extern "C" fn audio_render<D: AudioRenderSource>(
     _channels: size_t,
     _sample_rate: size_t,
 ) -> bool {
-    let wrapper: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     let mut global = GlobalContext;
     D::audio_render(&mut wrapper.data, &mut global);
     // TODO: understand what this bool is
@@ -200,7 +230,8 @@ pub unsafe extern "C" fn audio_render<D: AudioRenderSource>(
 pub unsafe extern "C" fn get_properties<D: GetPropertiesSource>(
     data: *mut std::os::raw::c_void,
 ) -> *mut obs_properties {
-    let wrapper: &DataWrapper<D> = &*(data as *const DataWrapper<D>);
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper: &DataWrapper<D> = unsafe { &*data.cast::<DataWrapper<D>>() };
     let properties = D::get_properties(&wrapper.data);
     properties.into_raw()
 }
@@ -210,7 +241,8 @@ pub unsafe extern "C" fn enum_active_sources<D: EnumActiveSource>(
     _enum_callback: obs_source_enum_proc_t,
     _param: *mut std::os::raw::c_void,
 ) {
-    let wrapper: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     let context = EnumActiveContext {};
     D::enum_active_sources(&mut wrapper.data, &context);
 }
@@ -220,7 +252,8 @@ pub unsafe extern "C" fn enum_all_sources<D: EnumAllSource>(
     _enum_callback: obs_source_enum_proc_t,
     _param: *mut std::os::raw::c_void,
 ) {
-    let wrapper: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     let context = EnumAllContext {};
     D::enum_all_sources(&mut wrapper.data, &context);
 }
@@ -234,7 +267,8 @@ pub unsafe extern "C" fn video_tick<D: VideoTickSource>(
     data: *mut std::os::raw::c_void,
     seconds: f32,
 ) {
-    let wrapper: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     D::video_tick(&mut wrapper.data, seconds);
 }
 
@@ -242,8 +276,11 @@ pub unsafe extern "C" fn filter_audio<D: FilterAudioSource>(
     data: *mut std::os::raw::c_void,
     audio: *mut obs_audio_data,
 ) -> *mut obs_audio_data {
-    let mut context = AudioDataContext::from_raw(audio);
-    let wrapper: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: libobs passes the audio buffer it is filtering, valid and
+    // exclusively ours for the duration of the call.
+    let mut context = unsafe { AudioDataContext::from_raw(audio) };
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     D::filter_audio(&mut wrapper.data, &mut context);
     audio
 }
@@ -252,8 +289,11 @@ pub unsafe extern "C" fn filter_video<D: FilterVideoSource>(
     data: *mut std::os::raw::c_void,
     video: *mut obs_source_frame,
 ) -> *mut obs_source_frame {
-    let mut context = VideoDataSourceContext::from_raw(video);
-    let wrapper: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: libobs passes the frame it is filtering, valid and exclusively
+    // ours for the duration of the call.
+    let mut context = unsafe { VideoDataSourceContext::from_raw(video) };
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     D::filter_video(&mut wrapper.data, &mut context);
     video
 }
@@ -262,14 +302,16 @@ pub unsafe extern "C" fn media_play_pause<D: MediaPlayPauseSource>(
     data: *mut std::os::raw::c_void,
     pause: bool,
 ) {
-    let wrapper = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     D::play_pause(&mut wrapper.data, pause);
 }
 
 pub unsafe extern "C" fn media_get_state<D: MediaGetStateSource>(
     data: *mut std::os::raw::c_void,
 ) -> obs_media_state {
-    let wrapper = &*(data as *const DataWrapper<D>);
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper = unsafe { &*data.cast::<DataWrapper<D>>() };
     D::get_state(&wrapper.data).as_raw()
 }
 
@@ -277,7 +319,8 @@ pub unsafe extern "C" fn media_set_time<D: MediaSetTimeSource>(
     data: *mut std::os::raw::c_void,
     milliseconds: i64,
 ) {
-    let wrapper = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     D::set_time(&mut wrapper.data, milliseconds);
 }
 
@@ -287,7 +330,8 @@ macro_rules! impl_media_mut {
             pub unsafe extern "C" fn [<media_$name>]<D: $trait>(
                 data: *mut std::os::raw::c_void,
             ) $(-> $ret)? {
-                let wrapper = &mut *data.cast::<DataWrapper<D>>();
+                // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+                let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
                 D::$name(&mut wrapper.data)
             }
         }
@@ -300,7 +344,8 @@ macro_rules! impl_media_ref {
             pub unsafe extern "C" fn [<media_$name>]<D: $trait>(
                 data: *mut std::os::raw::c_void,
             ) $(-> $ret)? {
-                let wrapper = &*(data as *const DataWrapper<D>);
+                // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+                let wrapper = unsafe { &*data.cast::<DataWrapper<D>>() };
                 D::$name(&wrapper.data)
             }
         }
@@ -320,8 +365,9 @@ impl_media_ref!(
 );
 
 pub unsafe extern "C" fn get_defaults<D: GetDefaultsSource>(settings: *mut obs_data_t) {
-    // this is later forgotten
-    let Some(mut settings) = DataObj::from_raw_unchecked(settings) else {
+    // SAFETY: libobs passes null or the instance's live settings and keeps its
+    // reference; ours is `forget`-ed below instead of released.
+    let Some(mut settings) = (unsafe { DataObj::from_raw_unchecked(settings) }) else {
         log::error!("obs handed null settings to source::get_defaults; skipping");
         return;
     };
@@ -335,11 +381,13 @@ pub unsafe extern "C" fn hotkey_callback<D>(
     hotkey: *mut obs_hotkey_t,
     pressed: bool,
 ) {
-    let wrapper: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
 
     let data = &mut wrapper.data;
     let hotkey_callbacks = &mut wrapper.hotkey_callbacks;
-    let mut key = Hotkey::from_raw(hotkey, pressed);
+    // SAFETY: libobs passes the live hotkey that fired.
+    let mut key = unsafe { Hotkey::from_raw(hotkey, pressed) };
 
     if let Some(callback) = hotkey_callbacks.get_mut(&id) {
         callback(&mut key, data);
@@ -353,7 +401,8 @@ pub unsafe extern "C" fn mouse_click<D: MouseClickSource>(
     mouse_up: bool,
     click_count: u32,
 ) {
-    let wrapper = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     let Some(button) = obs_button_type::try_from(type_)
         .ok()
         .and_then(|raw| super::MouseButton::try_from(raw).ok())
@@ -362,7 +411,14 @@ pub unsafe extern "C" fn mouse_click<D: MouseClickSource>(
         return;
     };
     let click_count = u8::try_from(click_count).unwrap_or(u8::MAX);
-    D::mouse_click(&mut wrapper.data, *event, button, !mouse_up, click_count);
+    // SAFETY: libobs passes a pointer to an event that is valid for the call.
+    D::mouse_click(
+        &mut wrapper.data,
+        unsafe { *event },
+        button,
+        !mouse_up,
+        click_count,
+    );
 }
 
 pub unsafe extern "C" fn mouse_move<D: MouseMoveSource>(
@@ -370,8 +426,10 @@ pub unsafe extern "C" fn mouse_move<D: MouseMoveSource>(
     event: *const obs_mouse_event,
     mouse_leave: bool,
 ) {
-    let wrapper = &mut *data.cast::<DataWrapper<D>>();
-    D::mouse_move(&mut wrapper.data, *event, mouse_leave);
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: libobs passes a pointer to an event that is valid for the call.
+    D::mouse_move(&mut wrapper.data, unsafe { *event }, mouse_leave);
 }
 
 pub unsafe extern "C" fn mouse_wheel<D: MouseWheelSource>(
@@ -380,8 +438,10 @@ pub unsafe extern "C" fn mouse_wheel<D: MouseWheelSource>(
     xdelta: i32,
     ydelta: i32,
 ) {
-    let wrapper = &mut *data.cast::<DataWrapper<D>>();
-    D::mouse_wheel(&mut wrapper.data, *event, xdelta, ydelta);
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: libobs passes a pointer to an event that is valid for the call.
+    D::mouse_wheel(&mut wrapper.data, unsafe { *event }, xdelta, ydelta);
 }
 
 pub unsafe extern "C" fn key_click<D: KeyClickSource>(
@@ -389,11 +449,14 @@ pub unsafe extern "C" fn key_click<D: KeyClickSource>(
     event: *const obs_key_event,
     key_up: bool,
 ) {
-    let wrapper = &mut *data.cast::<DataWrapper<D>>();
-    D::key_click(&mut wrapper.data, *event, !key_up);
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: libobs passes a pointer to an event that is valid for the call.
+    D::key_click(&mut wrapper.data, unsafe { *event }, !key_up);
 }
 
 pub unsafe extern "C" fn focus<D: FocusSource>(data: *mut std::os::raw::c_void, focus: bool) {
-    let wrapper = &mut *data.cast::<DataWrapper<D>>();
+    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
+    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     D::focus(&mut wrapper.data, focus);
 }
