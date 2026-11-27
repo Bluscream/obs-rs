@@ -175,6 +175,7 @@ impl GraphicsEffect {
 
 /// Errors returned when narrowing a [`GraphicsEffectParam`] to a
 /// strongly-typed wrapper such as [`GraphicsEffectVec2Param`].
+#[derive(Debug)]
 pub enum GraphicsEffectParamConversionError {
     /// The parameter exists but its declared shader type does not match
     /// the wrapper being requested.
@@ -316,6 +317,7 @@ native_enum!(GraphicsSampleFilter, gs_sample_filter {
 ///
 /// Configures wrap modes for each axis and the texture filter. Convert
 /// to a usable sampler with `Into::into`.
+#[derive(Debug)]
 pub struct GraphicsSamplerInfo {
     info: gs_sampler_info,
 }

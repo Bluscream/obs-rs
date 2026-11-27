@@ -9,6 +9,7 @@ use crate::prelude::DataObj;
 /// Acts as a capability token: holding a `GlobalContext` indicates the
 /// caller is running inside an OBS callback and can safely access
 /// process-wide resources such as the global audio output.
+#[derive(Debug)]
 pub struct GlobalContext;
 
 /// Per-call context for [`VideoRenderSource::video_render`].
@@ -16,6 +17,7 @@ pub struct GlobalContext;
 /// Reserved for future use; instances carry no state today.
 ///
 /// [`VideoRenderSource::video_render`]: super::traits::VideoRenderSource::video_render
+#[derive(Debug)]
 pub struct VideoRenderContext;
 
 impl GlobalContext {

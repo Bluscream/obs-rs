@@ -604,11 +604,13 @@ impl SourceRef {
 /// Marker context passed to [`EnumActiveSource::enum_active_sources`].
 ///
 /// [`EnumActiveSource::enum_active_sources`]: traits::EnumActiveSource::enum_active_sources
+#[derive(Debug)]
 pub struct EnumActiveContext {}
 
 /// Marker context passed to [`EnumAllSource::enum_all_sources`].
 ///
 /// [`EnumAllSource::enum_all_sources`]: traits::EnumAllSource::enum_all_sources
+#[derive(Debug)]
 pub struct EnumAllContext {}
 
 /// A fully-configured source registration, ready to be handed to OBS.

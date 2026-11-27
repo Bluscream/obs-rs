@@ -382,6 +382,7 @@ pub fn defer_save_end() {
 ///     // multiple settings changes that would each trigger a save…
 /// } // single save flushed here
 /// ```
+#[derive(Debug)]
 pub struct DeferSaveGuard(());
 
 impl DeferSaveGuard {

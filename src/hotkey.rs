@@ -16,6 +16,7 @@ pub(crate) type HotkeyCallbacks<T> = Vec<(CString, CString, Box<dyn FnMut(&mut H
 /// `Hotkey` carries the press/release state of the triggering event and
 /// exposes the underlying hotkey identifier for callers that need to
 /// disambiguate between multiple hotkeys sharing a single closure.
+#[derive(Debug)]
 pub struct Hotkey {
     key: *mut obs_hotkey_t,
     /// `true` if the event was a key press, `false` for a release.

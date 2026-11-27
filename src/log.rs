@@ -22,6 +22,7 @@ use obs_sys_rs::{_bindgen_ty_1, LOG_DEBUG, LOG_ERROR, LOG_INFO, LOG_WARNING, blo
 /// ```compile_fail
 /// let _ = Logger::new().init();
 /// ```
+#[derive(Debug)]
 pub struct Logger {
     max_level: LevelFilter,
     promote_debug: bool,

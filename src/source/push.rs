@@ -62,7 +62,7 @@ native_enum!(Speakers, speaker_layout {
 ///
 /// For multi-plane formats (e.g. NV12, I420), each plane describes a separate
 /// image-component buffer (Y, UV, or Y/U/V respectively).
-#[derive(Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Plane<'a> {
     pub data: &'a [u8],
     pub linesize: u32,
@@ -73,6 +73,7 @@ pub struct Plane<'a> {
 /// Construct with [`SourceVideoFrame::new`] and add planes with
 /// [`SourceVideoFrame::with_plane`]. OBS copies the buffers internally, so the
 /// borrow only needs to outlive the [`AsyncVideoSource::output_video`] call.
+#[derive(Debug)]
 pub struct SourceVideoFrame<'a> {
     /// Pixel format. Must match the layout of `planes`.
     pub format: VideoFormat,
@@ -131,6 +132,7 @@ impl<'a> SourceVideoFrame<'a> {
 /// `planes[0..channel_count]`. Each plane must contain exactly
 /// `frames * bytes_per_sample` bytes (per channel for planar; total for
 /// interleaved). OBS copies internally.
+#[derive(Debug)]
 pub struct SourceAudio<'a> {
     pub format: AudioFormat,
     pub speakers: Speakers,
