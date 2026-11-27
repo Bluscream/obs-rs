@@ -149,37 +149,57 @@ native_enum!(
 ///
 /// Unknown event values (e.g. when running against a newer OBS than this
 /// crate was built for) are silently ignored.
+///
+/// OBS destroys the frontend API right after dispatching [`Event::Exit`],
+/// before modules are unloaded. The registration therefore detaches itself
+/// from OBS once the callback has handled `Exit`, and a handle dropped
+/// afterwards (typically in `obs_module_unload`) only frees the closure
+/// instead of calling into the destroyed API.
 pub fn add_event_callback<F: FnMut(Event) + 'static>(callback: F) -> EventCallbackHandle {
-    let boxed: Box<Box<dyn FnMut(Event)>> = Box::new(Box::new(callback));
-    let raw = Box::into_raw(boxed);
+    let registration = Box::into_raw(Box::new(Registration {
+        callback: Box::new(callback),
+        registered: true,
+    }));
     unsafe {
-        obs_frontend_add_event_callback(Some(thunk), raw as *mut c_void);
+        obs_frontend_add_event_callback(Some(thunk), registration.cast::<c_void>());
     }
-    EventCallbackHandle { boxed: raw }
+    EventCallbackHandle { registration }
+}
+
+/// The closure plus whether OBS still holds a pointer to it.
+struct Registration {
+    callback: Box<dyn FnMut(Event)>,
+    registered: bool,
 }
 
 unsafe extern "C" fn thunk(event: obs_frontend_event, data: *mut c_void) {
     if data.is_null() {
         return;
     }
-    let cb = unsafe { &mut *(data as *mut Box<dyn FnMut(Event)>) };
+    let registration = unsafe { &mut *data.cast::<Registration>() };
     if let Ok(ev) = Event::from_raw(event) {
-        cb(ev);
+        (registration.callback)(ev);
+    }
+    if event == obs_frontend_event_OBS_FRONTEND_EVENT_EXIT && registration.registered {
+        // OBS copies each callback entry before invoking it, so removing the
+        // current one while it is being dispatched is allowed.
+        unsafe { obs_frontend_remove_event_callback(Some(thunk), data) };
+        registration.registered = false;
     }
 }
 
 /// RAII handle for an event callback registration.
 ///
-/// Dropping the handle removes the callback from OBS and frees the
-/// closure storage. To keep the callback alive for the rest of the
-/// process, call [`Self::leak`].
+/// Dropping the handle removes the callback from OBS (unless OBS is already
+/// past [`Event::Exit`]) and frees the closure storage. To keep the callback
+/// alive for the rest of the process, call [`Self::leak`].
 pub struct EventCallbackHandle {
-    boxed: *mut Box<dyn FnMut(Event)>,
+    registration: *mut Registration,
 }
 
 impl EventCallbackHandle {
-    /// Detaches the callback without dropping the closure. The closure
-    /// will remain registered for the lifetime of the OBS process.
+    /// Gives up the handle without dropping the closure. The closure stays
+    /// registered until OBS shuts its frontend down.
     pub fn leak(self) {
         std::mem::forget(self);
     }
@@ -188,8 +208,10 @@ impl EventCallbackHandle {
 impl Drop for EventCallbackHandle {
     fn drop(&mut self) {
         unsafe {
-            obs_frontend_remove_event_callback(Some(thunk), self.boxed as *mut c_void);
-            drop(Box::from_raw(self.boxed));
+            let registration = Box::from_raw(self.registration);
+            if registration.registered {
+                obs_frontend_remove_event_callback(Some(thunk), self.registration.cast::<c_void>());
+            }
         }
     }
 }
@@ -266,5 +288,78 @@ mod tests {
     #[test]
     fn unknown_native_value_is_rejected() {
         assert!(Event::from_raw(obs_frontend_event::MAX).is_err());
+    }
+
+    // A test process has no OBS frontend, which is the state OBS is in after
+    // `Exit`: every frontend call logs "Tried to call %s with no callbacks!".
+    // Counting those messages shows which calls reached the frontend. The
+    // log handler's `va_list` parameter type is target specific.
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    mod shutdown {
+        use std::ffi::CStr;
+        use std::os::raw::{c_char, c_int, c_void};
+        use std::ptr::null_mut;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        use obs_sys_rs::{__va_list_tag, base_get_log_handler, base_set_log_handler};
+
+        use super::super::*;
+
+        static FRONTEND_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+        unsafe extern "C" fn count_frontend_calls(
+            _level: c_int,
+            msg: *const c_char,
+            _args: *mut __va_list_tag,
+            _param: *mut c_void,
+        ) {
+            // SAFETY: libobs passes its NUL-terminated format string.
+            let msg = unsafe { CStr::from_ptr(msg) };
+            if msg.to_bytes().ends_with(b"with no callbacks!") {
+                FRONTEND_CALLS.fetch_add(1, Ordering::SeqCst);
+            }
+        }
+
+        fn calls() -> usize {
+            FRONTEND_CALLS.load(Ordering::SeqCst)
+        }
+
+        #[test]
+        fn handle_dropped_after_exit_does_not_call_destroyed_frontend() {
+            let mut previous_handler = None;
+            let mut previous_param = null_mut();
+            // SAFETY: plain getters/setters of libobs's global log handler.
+            unsafe {
+                base_get_log_handler(&raw mut previous_handler, &raw mut previous_param);
+                base_set_log_handler(Some(count_frontend_calls), null_mut());
+            }
+
+            let before = calls();
+            drop(add_event_callback(|_| {}));
+            let dropped_early = calls() - before;
+
+            let handle = add_event_callback(|_| {});
+            let before_exit = calls();
+            // SAFETY: the pointer is the live registration owned by `handle`.
+            unsafe {
+                thunk(
+                    obs_frontend_event_OBS_FRONTEND_EVENT_EXIT,
+                    handle.registration.cast::<c_void>(),
+                );
+            }
+            let on_exit = calls() - before_exit;
+            drop(handle);
+            let after_exit_drop = calls() - before_exit - on_exit;
+
+            // SAFETY: restores the handler that was installed before.
+            unsafe { base_set_log_handler(previous_handler, previous_param) };
+
+            assert_eq!(dropped_early, 2, "add and remove both reach the frontend");
+            assert_eq!(on_exit, 1, "Exit detaches the registration once");
+            assert_eq!(
+                after_exit_drop, 0,
+                "a drop after Exit must not call the frontend"
+            );
+        }
     }
 }
