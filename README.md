@@ -32,6 +32,11 @@ feature in your plugin's `Cargo.toml`:
 obs-rs = { version = "0.5", default-features = false, features = ["obs-31"] }
 ```
 
+Cargo features are additive, so if several `obs-XX` features end up enabled
+(for example `cargo clippy --all-features`), the newest one wins. API that needs
+a minimum OBS version is gated on `obs_NN_or_later` cfgs that `obs-rs`'s build
+script derives from the selected major.
+
 `obs-sys-rs`'s `build.rs` hard-errors if the selected feature doesn't match the
 OBS major version checked out in `obs-sys-rs/obs-v{N}`, or — when detectable —
 the major version of the libobs your machine will link against. Detection

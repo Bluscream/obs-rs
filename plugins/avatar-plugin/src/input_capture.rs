@@ -33,7 +33,9 @@ pub struct InputCapture {
     #[cfg(target_os = "windows")]
     inner: windows::WindowsInputCapture,
 
-    #[cfg(all(target_os = "linux", feature = "x11"))]
+    // Cargo features are additive: with both enabled (`--all-features`),
+    // Wayland wins and the X11 backend is left out.
+    #[cfg(all(target_os = "linux", feature = "x11", not(feature = "wayland")))]
     inner: x11::X11InputCapture,
 
     #[cfg(all(target_os = "linux", feature = "wayland"))]
@@ -53,7 +55,7 @@ impl InputCapture {
         #[cfg(target_os = "windows")]
         let inner = windows::WindowsInputCapture::new()?;
 
-        #[cfg(all(target_os = "linux", feature = "x11"))]
+        #[cfg(all(target_os = "linux", feature = "x11", not(feature = "wayland")))]
         let inner = x11::X11InputCapture::new()?;
 
         #[cfg(all(target_os = "linux", feature = "wayland"))]
@@ -99,7 +101,7 @@ mod windows {
     }
 }
 
-#[cfg(all(target_os = "linux", feature = "x11"))]
+#[cfg(all(target_os = "linux", feature = "x11", not(feature = "wayland")))]
 mod x11 {
     use super::*;
 

@@ -86,7 +86,7 @@ pub mod traits;
 use std::marker::PhantomData;
 
 use enumflags2::{BitFlags, bitflags};
-#[cfg(any(feature = "obs-31", feature = "obs-32", feature = "obs-33"))]
+#[cfg(obs_31_or_later)]
 use obs_sys_rs::OBS_ENCODER_CAP_SCALING;
 use obs_sys_rs::{
     OBS_ENCODER_CAP_DEPRECATED, OBS_ENCODER_CAP_DYN_BITRATE, OBS_ENCODER_CAP_INTERNAL,
@@ -144,7 +144,7 @@ impl EncoderType {
 // attribute does not propagate `#[cfg]` on individual variants — the impl
 // code it expands references every variant unconditionally. Keeping the cfg
 // at item level avoids that.
-#[cfg(feature = "obs-30")]
+#[cfg(not(obs_31_or_later))]
 #[bitflags]
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -168,7 +168,7 @@ pub enum EncoderCap {
 /// Compose multiple flags with `|`; the resulting [`BitFlags`] is passed to
 /// [`EncoderInfoBuilder::with_caps`]. The set of available flags depends on
 /// the targeted libobs version.
-#[cfg(any(feature = "obs-31", feature = "obs-32", feature = "obs-33"))]
+#[cfg(obs_31_or_later)]
 #[bitflags]
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, Eq, PartialEq)]

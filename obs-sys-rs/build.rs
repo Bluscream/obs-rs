@@ -10,33 +10,26 @@ mod build_mac;
 
 const SUPPORTED_MAJORS: &[u32] = &[30, 31, 32, 33];
 
+/// The newest enabled `obs-XX` feature. Cargo features are additive, so a
+/// workspace build with `--all-features` (or two members asking for different
+/// majors) enables several; the newest wins, and the linked-libobs check in
+/// `main` still rejects a build whose headers do not match the library.
 fn selected_obs_major() -> u32 {
-    let enabled: Vec<u32> = SUPPORTED_MAJORS
+    SUPPORTED_MAJORS
         .iter()
         .copied()
         .filter(|m| env::var(format!("CARGO_FEATURE_OBS_{m}")).is_ok())
-        .collect();
-
-    match enabled.as_slice() {
-        [m] => *m,
-        [] => panic!(
-            "obs-sys-rs: no OBS version feature enabled. Enable exactly one of: {}.",
-            SUPPORTED_MAJORS
-                .iter()
-                .map(|m| format!("obs-{m}"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-        many => panic!(
-            "obs-sys-rs: multiple OBS version features enabled ({}). Enable exactly one. \
-             If you depend on obs-rs from a workspace, set `default-features = false` \
-             on every member that pulls it in and pick the same `obs-XX` feature everywhere.",
-            many.iter()
-                .map(|m| format!("obs-{m}"))
-                .collect::<Vec<_>>()
-                .join(", ")
-        ),
-    }
+        .max()
+        .unwrap_or_else(|| {
+            panic!(
+                "obs-sys-rs: no OBS version feature enabled. Enable one of: {}.",
+                SUPPORTED_MAJORS
+                    .iter()
+                    .map(|m| format!("obs-{m}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })
 }
 
 fn submodule_dir(major: u32) -> PathBuf {
@@ -204,6 +197,8 @@ fn main() {
         );
     }
 
+    // Exported to dependents as DEP_OBS_MAJOR (this crate `links = "obs"`).
+    println!("cargo:major={major}");
     println!("cargo:rustc-cfg=obs_major=\"{major}\"");
     println!(
         "cargo:rustc-cfg=obs_version=\"{}.{}.{}\"",

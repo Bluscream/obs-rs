@@ -48,7 +48,7 @@ impl std::error::Error for NativeParsingError {}
 /// ```ignore
 /// native_enum!(Event, obs_frontend_event {
 ///     Exit => OBS_FRONTEND_EVENT_EXIT,
-/// } #[cfg(feature = "obs-33")] {
+/// } #[cfg(obs_33_or_later)] {
 ///     ReplayBufferSaving => OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVING,
 /// });
 /// ```

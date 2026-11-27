@@ -72,9 +72,9 @@ use obs_sys_rs::{
     obs_frontend_event_OBS_FRONTEND_EVENT_VIRTUALCAM_STOPPED, obs_frontend_remove_event_callback,
 };
 
-#[cfg(feature = "obs-33")]
+#[cfg(obs_33_or_later)]
 use obs_sys_rs::obs_frontend_event_OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVING;
-#[cfg(any(feature = "obs-32", feature = "obs-33"))]
+#[cfg(obs_32_or_later)]
 use obs_sys_rs::{
     obs_frontend_event_OBS_FRONTEND_EVENT_CANVAS_ADDED,
     obs_frontend_event_OBS_FRONTEND_EVENT_CANVAS_REMOVED,
@@ -132,12 +132,12 @@ native_enum!(
         SceneCollectionRenamed => OBS_FRONTEND_EVENT_SCENE_COLLECTION_RENAMED,
         ThemeChanged => OBS_FRONTEND_EVENT_THEME_CHANGED,
         ScreenshotTaken => OBS_FRONTEND_EVENT_SCREENSHOT_TAKEN,
-    } #[cfg(any(feature = "obs-32", feature = "obs-33"))] {
+    } #[cfg(obs_32_or_later)] {
         /// A canvas was added. **OBS 32+ only.**
         CanvasAdded => OBS_FRONTEND_EVENT_CANVAS_ADDED,
         /// A canvas was removed. **OBS 32+ only.**
         CanvasRemoved => OBS_FRONTEND_EVENT_CANVAS_REMOVED,
-    } #[cfg(feature = "obs-33")] {
+    } #[cfg(obs_33_or_later)] {
         /// A replay buffer save was requested and is being written.
         /// **OBS 33+ only.**
         ReplayBufferSaving => OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVING,
@@ -259,7 +259,7 @@ mod tests {
         }
     }
 
-    #[cfg(any(feature = "obs-32", feature = "obs-33"))]
+    #[cfg(obs_32_or_later)]
     #[test]
     fn canvas_events_are_part_of_event() {
         for (raw, event) in [
@@ -277,7 +277,7 @@ mod tests {
         }
     }
 
-    #[cfg(feature = "obs-33")]
+    #[cfg(obs_33_or_later)]
     #[test]
     fn replay_buffer_saving_round_trips() {
         let raw = obs_frontend_event_OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVING;
