@@ -111,18 +111,30 @@ impl FromDataItem for Cow<'_, str> {
         DataType::String
     }
     unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
-        let ptr = obs_data_item_get_string(item);
-        if ptr.is_null() {
-            return None;
+        // SAFETY: the caller guarantees `item` is a live item whose type matches
+        // `Self::typ()`; getters that return objects/arrays add a reference the
+        // wrapper takes over.
+        unsafe {
+            let ptr = obs_data_item_get_string(item);
+            if ptr.is_null() {
+                return None;
+            }
+            // Owned, not borrowed: the item's buffer belongs to libobs and is freed
+            // or replaced when the object changes, which a caller-chosen `'_` (up
+            // to `'static`) would not track.
+            Some(Cow::Owned(
+                CStr::from_ptr(ptr).to_string_lossy().into_owned(),
+            ))
         }
-        // Owned, not borrowed: the item's buffer belongs to libobs and is freed
-        // or replaced when the object changes, which a caller-chosen `'_` (up
-        // to `'static`) would not track.
-        Some(Cow::Owned(CStr::from_ptr(ptr).to_string_lossy().into_owned()))
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        let s = cstring_strip_nuls(val.as_ref());
-        obs_data_set_default_string(obj, name.as_ptr(), s.as_ptr());
+        // SAFETY: the caller guarantees `obj` is a live data object and `name`
+        // outlives the call; libobs copies the name and value (and takes its
+        // own reference to objects).
+        unsafe {
+            let s = cstring_strip_nuls(val.as_ref());
+            obs_data_set_default_string(obj, name.as_ptr(), s.as_ptr());
+        }
     }
 }
 
@@ -131,11 +143,17 @@ impl FromDataItem for CString {
         DataType::String
     }
     unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
-        let ptr = obs_data_item_get_string(item);
-        unsafe { cstring_from_ptr(ptr) }
+        // SAFETY: the caller guarantees `item` is a live string item; the string
+        // is copied while the item is alive.
+        unsafe { cstring_from_ptr(obs_data_item_get_string(item)) }
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        obs_data_set_default_string(obj, name.as_ptr(), val.as_ptr());
+        // SAFETY: the caller guarantees `obj` is a live data object and `name`
+        // outlives the call; libobs copies the name and value (and takes its
+        // own reference to objects).
+        unsafe {
+            obs_data_set_default_string(obj, name.as_ptr(), val.as_ptr());
+        }
     }
 }
 
@@ -154,7 +172,12 @@ macro_rules! impl_get_int {
                     reason = "documented: integers are narrowed or widened like `as`"
                 )]
                 unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
-                    Some(obs_data_item_get_int(item) as $t)
+                    // SAFETY: the caller guarantees `item` is a live item whose type matches
+                    // `Self::typ()`; getters that return objects/arrays add a reference the
+                    // wrapper takes over.
+                    unsafe {
+                        Some(obs_data_item_get_int(item) as $t)
+                    }
                 }
                 #[allow(
                     clippy::cast_possible_truncation,
@@ -164,7 +187,12 @@ macro_rules! impl_get_int {
                     reason = "documented: integers are narrowed or widened like `as`"
                 )]
                 unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-                    obs_data_set_default_int(obj, name.as_ptr(), val as i64)
+                    // SAFETY: the caller guarantees `obj` is a live data object and `name`
+                    // outlives the call; libobs copies the name and value (and takes its
+                    // own reference to objects).
+                    unsafe {
+                        obs_data_set_default_int(obj, name.as_ptr(), val as i64)
+                    }
                 }
             }
         )*
@@ -178,10 +206,18 @@ impl FromDataItem for f64 {
         DataType::Double
     }
     unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
-        Some(obs_data_item_get_double(item))
+        // SAFETY: the caller guarantees `item` is a live item whose type matches
+        // `Self::typ()`; getters that return objects/arrays add a reference the
+        // wrapper takes over.
+        unsafe { Some(obs_data_item_get_double(item)) }
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        obs_data_set_default_double(obj, name.as_ptr(), val);
+        // SAFETY: the caller guarantees `obj` is a live data object and `name`
+        // outlives the call; libobs copies the name and value (and takes its
+        // own reference to objects).
+        unsafe {
+            obs_data_set_default_double(obj, name.as_ptr(), val);
+        }
     }
 }
 
@@ -194,10 +230,18 @@ impl FromDataItem for f32 {
         reason = "the caller asked for f32; libobs stores doubles"
     )]
     unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
-        Some(obs_data_item_get_double(item) as f32)
+        // SAFETY: the caller guarantees `item` is a live item whose type matches
+        // `Self::typ()`; getters that return objects/arrays add a reference the
+        // wrapper takes over.
+        unsafe { Some(obs_data_item_get_double(item) as f32) }
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        obs_data_set_default_double(obj, name.as_ptr(), f64::from(val));
+        // SAFETY: the caller guarantees `obj` is a live data object and `name`
+        // outlives the call; libobs copies the name and value (and takes its
+        // own reference to objects).
+        unsafe {
+            obs_data_set_default_double(obj, name.as_ptr(), f64::from(val));
+        }
     }
 }
 
@@ -206,10 +250,18 @@ impl FromDataItem for bool {
         DataType::Boolean
     }
     unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
-        Some(obs_data_item_get_bool(item))
+        // SAFETY: the caller guarantees `item` is a live item whose type matches
+        // `Self::typ()`; getters that return objects/arrays add a reference the
+        // wrapper takes over.
+        unsafe { Some(obs_data_item_get_bool(item)) }
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        obs_data_set_default_bool(obj, name.as_ptr(), val);
+        // SAFETY: the caller guarantees `obj` is a live data object and `name`
+        // outlives the call; libobs copies the name and value (and takes its
+        // own reference to objects).
+        unsafe {
+            obs_data_set_default_bool(obj, name.as_ptr(), val);
+        }
     }
 }
 
@@ -218,12 +270,22 @@ impl FromDataItem for DataObj<'_> {
         DataType::Object
     }
     unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
-        // https://github.com/obsproject/obs-studio/blob/01610d8c06edb08d0cc3155cb91b3e52e9a6473e/libobs/obs-data.c#L1798
-        // `os_atomic_inc_long(&obj->ref);`
-        Self::from_raw_unchecked(obs_data_item_get_obj(item))
+        // SAFETY: the caller guarantees `item` is a live item whose type matches
+        // `Self::typ()`; getters that return objects/arrays add a reference the
+        // wrapper takes over.
+        unsafe {
+            // https://github.com/obsproject/obs-studio/blob/01610d8c06edb08d0cc3155cb91b3e52e9a6473e/libobs/obs-data.c#L1798
+            // `os_atomic_inc_long(&obj->ref);`
+            Self::from_raw_unchecked(obs_data_item_get_obj(item))
+        }
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        obs_data_set_default_obj(obj, name.as_ptr(), val.as_ptr_mut());
+        // SAFETY: the caller guarantees `obj` is a live data object and `name`
+        // outlives the call; libobs copies the name and value (and takes its
+        // own reference to objects).
+        unsafe {
+            obs_data_set_default_obj(obj, name.as_ptr(), val.as_ptr_mut());
+        }
     }
 }
 
@@ -232,9 +294,14 @@ impl FromDataItem for DataArray<'_> {
         DataType::Array
     }
     unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
-        // https://github.com/obsproject/obs-studio/blob/01610d8c06edb08d0cc3155cb91b3e52e9a6473e/libobs/obs-data.c#L1811
-        // `os_atomic_inc_long(&array->ref);`
-        Self::from_raw_unchecked(obs_data_item_get_array(item))
+        // SAFETY: the caller guarantees `item` is a live item whose type matches
+        // `Self::typ()`; getters that return objects/arrays add a reference the
+        // wrapper takes over.
+        unsafe {
+            // https://github.com/obsproject/obs-studio/blob/01610d8c06edb08d0cc3155cb91b3e52e9a6473e/libobs/obs-data.c#L1811
+            // `os_atomic_inc_long(&array->ref);`
+            Self::from_raw_unchecked(obs_data_item_get_array(item))
+        }
     }
     unsafe fn set_default_unchecked(_obj: *mut obs_data_t, _name: &CStr, _val: Self) {
         unimplemented!("obs_data_set_default_array function doesn't exist")
@@ -270,7 +337,6 @@ impl crate::wrapper::PtrWrapperInternal for DataObj<'_> {
     }
 }
 
-// impl_ptr_wrapper!(DataObj, obs_data_t, @addref: obs_data_addref, obs_data_release);
 impl_ptr_wrapper!(DataObj<'_>, obs_data_t, @identity, obs_data_release);
 
 impl Default for DataObj<'_> {
@@ -288,6 +354,8 @@ impl DataObj<'_> {
         reason = "obs_data_create: libobs allocations abort on out-of-memory, so this never returns null"
     )]
     pub fn new() -> Self {
+        // SAFETY: `obs_data_create` returns a new object with one reference, which the
+        // wrapper takes over.
         unsafe {
             let raw = obs_data_create();
             Self::from_raw_unchecked(raw).expect("obs_data_create")
@@ -298,6 +366,7 @@ impl DataObj<'_> {
     ///
     /// Returns `None` if the JSON is malformed.
     pub fn from_json(json_str: impl AsRef<CStr>) -> Option<Self> {
+        // SAFETY: the JSON string outlives the call; libobs returns null or a new object.
         unsafe {
             let raw = obs_data_create_from_json(json_str.as_ref().as_ptr());
             Self::from_raw_unchecked(raw)
@@ -310,6 +379,7 @@ impl DataObj<'_> {
     /// fallback file to consult when `json_file` is corrupted (matching
     /// the semantics of `obs_data_create_from_json_file_safe`).
     pub fn from_json_file(json_file: impl AsRef<CStr>, backup_ext: Option<&CStr>) -> Option<Self> {
+        // SAFETY: the path strings outlive the call; libobs returns null or a new object.
         unsafe {
             let raw = if let Some(backup_ext) = backup_ext {
                 obs_data_create_from_json_file_safe(
@@ -364,11 +434,15 @@ impl DataObj<'_> {
     ///
     /// [`clear`]: Self::clear
     pub fn set_default<T: FromDataItem>(&mut self, name: impl AsRef<CStr>, value: impl Into<T>) {
+        // SAFETY: `self` holds a reference to its live object and `name` outlives the call,
+        // which is `set_default_unchecked`'s contract.
         unsafe { T::set_default_unchecked(self.as_ptr_mut(), name.as_ref(), value.into()) }
     }
 
     /// Stores a string value under `name`, replacing any previous value.
     pub fn set_string(&mut self, name: impl AsRef<CStr>, value: impl AsRef<CStr>) {
+        // SAFETY: `self.raw` is the live object this wrapper holds a reference to; the C strings outlive
+        // the call and libobs copies them.
         unsafe {
             obs_data_set_string(self.raw, name.as_ref().as_ptr(), value.as_ref().as_ptr());
         }
@@ -376,11 +450,13 @@ impl DataObj<'_> {
 
     /// Stores an integer value under `name`, replacing any previous value.
     pub fn set_int(&mut self, name: impl AsRef<CStr>, value: i64) {
+        // SAFETY: `self.raw` is the live object this wrapper holds a reference to; `name` outlives the call.
         unsafe { obs_data_set_int(self.raw, name.as_ref().as_ptr(), value) }
     }
 
     /// Stores a boolean value under `name`, replacing any previous value.
     pub fn set_bool(&mut self, name: impl AsRef<CStr>, value: bool) {
+        // SAFETY: `self.raw` is the live object this wrapper holds a reference to; `name` outlives the call.
         unsafe { obs_data_set_bool(self.raw, name.as_ref().as_ptr(), value) }
     }
 
@@ -391,6 +467,8 @@ impl DataObj<'_> {
     /// non-string item. Returns `None` only if libobs returns null. The
     /// value is copied before returning, so it does not borrow `self`.
     pub fn get_string(&self, name: impl AsRef<CStr>) -> Option<CString> {
+        // SAFETY: `self.raw` is the live object this wrapper holds a reference to; `name` outlives the call
+        // and the returned string is copied before the object can change.
         unsafe { cstring_from_ptr(obs_data_get_string(self.raw, name.as_ref().as_ptr())) }
     }
 
@@ -400,6 +478,7 @@ impl DataObj<'_> {
     /// autoselect values, converts floating-point numbers, and yields `0`
     /// for a missing or non-numeric item.
     pub fn get_int(&self, name: impl AsRef<CStr>) -> i64 {
+        // SAFETY: `self.raw` is the live object this wrapper holds a reference to; `name` outlives the call.
         unsafe { obs_data_get_int(self.raw, name.as_ref().as_ptr()) }
     }
 
@@ -409,6 +488,7 @@ impl DataObj<'_> {
     /// autoselect values and yields `false` for a missing or non-boolean
     /// item.
     pub fn get_bool(&self, name: impl AsRef<CStr>) -> bool {
+        // SAFETY: `self.raw` is the live object this wrapper holds a reference to; `name` outlives the call.
         unsafe { obs_data_get_bool(self.raw, name.as_ref().as_ptr()) }
     }
 
@@ -418,6 +498,8 @@ impl DataObj<'_> {
     /// representation (typically only on out-of-memory).
     #[must_use]
     pub fn get_json(&self) -> Option<String> {
+        // SAFETY: `self.raw` is the live object this wrapper holds a reference to; the JSON buffer libobs
+        // returns is copied before the next call can overwrite it.
         unsafe {
             let ptr = obs_data_get_json(self.raw);
             Some(cstring_from_ptr(ptr)?.to_string_lossy().into_owned())
@@ -426,6 +508,7 @@ impl DataObj<'_> {
 
     /// Removes every key-value pair from this object.
     pub fn clear(&mut self) {
+        // SAFETY: `self.raw` is the live object this wrapper holds a reference to.
         unsafe {
             obs_data_clear(self.raw);
         }
@@ -433,6 +516,7 @@ impl DataObj<'_> {
 
     /// Removes `name` from this object, if present.
     pub fn remove(&mut self, name: impl AsRef<CStr>) {
+        // SAFETY: `self.raw` is the live object this wrapper holds a reference to; `name` outlives the call.
         unsafe {
             obs_data_erase(self.raw, name.as_ref().as_ptr());
         }
@@ -468,6 +552,7 @@ impl DataArray<'_> {
     /// Returns the number of elements in the array.
     #[must_use]
     pub fn len(&self) -> usize {
+        // SAFETY: `self.raw` is the live array this wrapper holds a reference to.
         unsafe { obs_data_array_count(self.raw) }
     }
 
@@ -482,7 +567,10 @@ impl DataArray<'_> {
     pub fn get(&self, index: usize) -> Option<DataObj<'_>> {
         // https://github.com/obsproject/obs-studio/blob/01610d8c06edb08d0cc3155cb91b3e52e9a6473e/libobs/obs-data.c#L1395
         // os_atomic_inc_long(&data->ref);
+        // SAFETY: `self.raw` is live; libobs returns null for an out-of-range index and
+        // otherwise adds a reference to the element.
         let ptr = unsafe { obs_data_array_item(self.raw, index as size_t) };
+        // SAFETY: `ptr` is null or carries the reference added above.
         unsafe { DataObj::from_raw_unchecked(ptr) }
     }
 }
