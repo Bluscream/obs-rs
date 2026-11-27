@@ -209,4 +209,5 @@ pub mod prelude {
     pub use crate::string::*;
 }
 
+pub use native_enum::NativeParsingError;
 pub use result::{Error, Result};

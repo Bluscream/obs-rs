@@ -417,17 +417,13 @@ impl SourceRef {
 
     /// Returns the current media playback state.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if libobs reports an unrecognized state value.
-    #[must_use]
-    #[allow(
-        clippy::expect_used,
-        reason = "documented panic; a fallible signature is an API change, deferred"
-    )]
-    pub fn media_state(&self) -> MediaState {
+    /// Returns [`Error::EnumOutOfRange`] if libobs reports a state this
+    /// crate does not know (for example one added by a newer OBS).
+    pub fn media_state(&self) -> Result<MediaState> {
         let ret = unsafe { obs_source_media_get_state(self.inner) };
-        MediaState::from_raw(ret).expect("Invalid media state value")
+        Ok(MediaState::from_raw(ret)?)
     }
 
     /// Notifies OBS that media playback has started.

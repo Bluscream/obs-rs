@@ -1,7 +1,7 @@
 /// The error returned when an integer cannot be matched to any variant
 /// of an `obs-rs` enum mirror.
 ///
-/// Produced by the `from_raw` helper that the [`native_enum!`] macro
+/// Produced by the `from_raw` helper that the [`native_enum!`](crate::native_enum!) macro
 /// generates for each enum.
 #[derive(Debug)]
 pub struct NativeParsingError {
@@ -26,6 +26,12 @@ impl std::fmt::Display for NativeParsingError {
 }
 
 impl std::error::Error for NativeParsingError {}
+
+impl From<NativeParsingError> for crate::Error {
+    fn from(err: NativeParsingError) -> Self {
+        crate::Error::EnumOutOfRange(err.struct_name, err.value)
+    }
+}
 
 /// Defines a Rust enum that mirrors a libobs C enum, with conversions
 /// to and from the underlying integer representation.
@@ -91,7 +97,7 @@ macro_rules! native_enum {
                 ///
                 /// # Errors
                 ///
-                /// Returns a `NativeParsingError` if `value` matches no variant.
+                /// Returns a [`NativeParsingError`](crate::NativeParsingError) if `value` matches no variant.
                 #[allow(non_upper_case_globals)]
                 pub fn from_raw(value: $native_name) -> Result<Self, $crate::native_enum::NativeParsingError> {
                     match value {
