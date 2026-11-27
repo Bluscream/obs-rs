@@ -115,7 +115,10 @@ impl FromDataItem for Cow<'_, str> {
         if ptr.is_null() {
             return None;
         }
-        Some(CStr::from_ptr(ptr).to_string_lossy())
+        // Owned, not borrowed: the item's buffer belongs to libobs and is freed
+        // or replaced when the object changes, which a caller-chosen `'_` (up
+        // to `'static`) would not track.
+        Some(Cow::Owned(CStr::from_ptr(ptr).to_string_lossy().into_owned()))
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
         let s = cstring_strip_nuls(val.as_ref());
