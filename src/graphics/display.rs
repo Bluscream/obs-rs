@@ -167,7 +167,9 @@ impl DisplayRef {
     /// Returns a [`DrawCallbackId`] that removes the callback on drop.
     /// Use [`DrawCallbackId::forever`] to leak the registration if the
     /// callback should fire for the rest of the display's lifetime.
-    pub fn add_draw_callback<S: DrawCallback>(&self, callback: S) -> DrawCallbackId<'_, S> {
+    ///
+    /// OBS calls the callback on its graphics thread, so it must be `Send`.
+    pub fn add_draw_callback<S: DrawCallback + Send>(&self, callback: S) -> DrawCallbackId<'_, S> {
         let data = Box::into_raw(Box::new(callback));
         // force the pointer to be a function pointer, since it is not garantueed to be the same pointer
         // for different instance of generic functions
