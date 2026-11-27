@@ -221,9 +221,13 @@ impl EncoderRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_video_encoder_create` fails and returns null.
     pub fn new_video(id: &CStr, name: &CStr, settings: Option<&DataObj<'_>>) -> Result<Self> {
+        // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
         let settings = settings.map_or(null_mut(), |data| unsafe { data.as_ptr_mut() });
         let raw =
+            // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
+            // a `DataObj` that outlives it; libobs takes its own reference.
             unsafe { obs_video_encoder_create(id.as_ptr(), name.as_ptr(), settings, null_mut()) };
+        // SAFETY: libobs returns null or a new reference, which the wrapper takes over.
         unsafe { Self::from_raw_unchecked(raw) }
             .ok_or(Error::NulPointer("obs_video_encoder_create"))
     }
@@ -240,10 +244,15 @@ impl EncoderRef {
         settings: Option<&DataObj<'_>>,
         mixer_idx: usize,
     ) -> Result<Self> {
+        // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
         let settings = settings.map_or(null_mut(), |data| unsafe { data.as_ptr_mut() });
+        // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
+        // a `DataObj` that outlives it; libobs takes its own reference and refuses to
+        // connect an out-of-range `mixer_idx` (`audio_output_connect` checks it).
         let raw = unsafe {
             obs_audio_encoder_create(id.as_ptr(), name.as_ptr(), settings, mixer_idx, null_mut())
         };
+        // SAFETY: libobs returns null or a new reference, which the wrapper takes over.
         unsafe { Self::from_raw_unchecked(raw) }
             .ok_or(Error::NulPointer("obs_audio_encoder_create"))
     }
@@ -255,7 +264,10 @@ impl EncoderRef {
     pub fn registered_type(id: &CStr) -> Option<(EncoderType, CString)> {
         // obs_get_encoder_type reports audio for unknown ids; the codec
         // lookup is what distinguishes a registered type.
+        // SAFETY: `id` is a NUL-terminated string that outlives the call; the result is
+        // copied (or null).
         let codec = unsafe { cstring_from_ptr(obs_get_encoder_codec(id.as_ptr())) }?;
+        // SAFETY: `id` is a NUL-terminated string that outlives the call.
         let kind = match unsafe { obs_get_encoder_type(id.as_ptr()) } {
             obs_encoder_type_OBS_ENCODER_AUDIO => EncoderType::Audio,
             obs_encoder_type_OBS_ENCODER_VIDEO => EncoderType::Video,
@@ -268,6 +280,8 @@ impl EncoderRef {
     ///
     /// libobs ignores the call while the encoder is active.
     pub fn set_video(&mut self, video: &VideoRef) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to; libobs owns
+        // the video/audio outputs until shutdown.
         unsafe { obs_encoder_set_video(self.inner, video.pointer) }
     }
 
@@ -275,18 +289,24 @@ impl EncoderRef {
     ///
     /// libobs ignores the call while the encoder is active.
     pub fn set_audio(&mut self, audio: &AudioRef) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to; libobs owns
+        // the video/audio outputs until shutdown.
         unsafe { obs_encoder_set_audio(self.inner, audio.pointer) }
     }
 
     /// Requests that libobs convert raw frames to `format` before they
     /// reach this video encoder.
     pub fn set_preferred_video_format(&mut self, format: VideoFormat) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_encoder_set_preferred_video_format(self.inner, format.as_raw()) }
     }
 
     /// Returns the sample rate in Hz (audio encoders only).
     #[must_use]
     pub fn sample_rate(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_encoder_get_sample_rate(self.inner) }
     }
 
@@ -304,11 +324,15 @@ impl EncoderRef {
     pub unsafe fn extra_data(&self) -> Option<&[u8]> {
         let mut data = null_mut();
         let mut size = 0;
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         if !unsafe { obs_encoder_get_extra_data(self.inner, &raw mut data, &raw mut size) }
             || data.is_null()
         {
             return None;
         }
+        // SAFETY: libobs returned `size` bytes at non-null `data`, owned by the encoder;
+        // the caller's contract keeps them unchanged while the slice lives.
         Some(unsafe { std::slice::from_raw_parts(data, size) })
     }
 
@@ -319,6 +343,8 @@ impl EncoderRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_encoder_get_name` returns null.
     pub fn name(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_encoder_get_name(self.inner)) }
             .ok_or(Error::NulPointer("obs_encoder_get_name"))
     }
@@ -330,6 +356,8 @@ impl EncoderRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_encoder_get_id` returns null.
     pub fn id(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_encoder_get_id(self.inner)) }
             .ok_or(Error::NulPointer("obs_encoder_get_id"))
     }
@@ -341,6 +369,8 @@ impl EncoderRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_encoder_get_codec` returns null.
     pub fn codec(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_encoder_get_codec(self.inner)) }
             .ok_or(Error::NulPointer("obs_encoder_get_codec"))
     }
@@ -348,12 +378,16 @@ impl EncoderRef {
     /// Returns the output width in pixels (video encoders only).
     #[must_use]
     pub fn width(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_encoder_get_width(self.inner) }
     }
 
     /// Returns the output height in pixels (video encoders only).
     #[must_use]
     pub fn height(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_encoder_get_height(self.inner) }
     }
 
@@ -361,6 +395,8 @@ impl EncoderRef {
     /// has not been associated with one. Only meaningful for video encoders.
     #[must_use]
     pub fn video(&self) -> Option<VideoRef> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         let ptr = unsafe { obs_sys_rs::obs_encoder_video(self.inner) };
         if ptr.is_null() {
             None
@@ -374,6 +410,8 @@ impl EncoderRef {
     /// has not been associated with one. Only meaningful for audio encoders.
     #[must_use]
     pub fn audio(&self) -> Option<AudioRef> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         let ptr = unsafe { obs_sys_rs::obs_encoder_audio(self.inner) };
         if ptr.is_null() {
             None

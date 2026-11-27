@@ -76,9 +76,12 @@ unsafe extern "C" fn enum_items_proc<F: FnMut(&SceneItemRef) -> bool>(
     item: *mut obs_sceneitem_t,
     param: *mut c_void,
 ) -> bool {
+    // SAFETY: `param` is the `&mut Enumeration<F>` the caller passed to the libobs
+    // enumeration, which calls this synchronously on the same thread.
     let state = unsafe { &mut *param.cast::<Enumeration<F>>() };
-    // libobs holds its own item reference for the duration of the call.
-    let Some(item) = SceneItemRef::from_raw(item) else {
+    // SAFETY: libobs holds its own reference to `item` (and the scene lock)
+    // for the duration of the call; `from_raw` takes ours.
+    let Some(item) = (unsafe { SceneItemRef::from_raw(item) }) else {
         return true;
     };
     state.call(|callback| callback(&item))
@@ -88,8 +91,12 @@ unsafe extern "C" fn enum_scenes_proc<F: FnMut(&SourceRef) -> bool>(
     param: *mut c_void,
     source: *mut obs_source_t,
 ) -> bool {
+    // SAFETY: `param` is the `&mut Enumeration<F>` the caller passed to the libobs
+    // enumeration, which calls this synchronously on the same thread.
     let state = unsafe { &mut *param.cast::<Enumeration<F>>() };
-    let Some(source) = SourceRef::from_raw(source) else {
+    // SAFETY: libobs holds the sources lock while enumerating, so `source` is
+    // live while `from_raw` takes our reference.
+    let Some(source) = (unsafe { SourceRef::from_raw(source) }) else {
         return true;
     };
     state.call(|callback| callback(&source))
@@ -113,6 +120,8 @@ impl SceneRef {
     /// after the lock is released.
     pub fn enum_scenes<F: FnMut(&SourceRef) -> bool>(callback: F) {
         let mut state = Enumeration::new(callback);
+        // SAFETY: `self.inner` is live and `state` is a local that outlives the
+        // synchronous enumeration; the callback matches the expected signature.
         unsafe {
             obs_enum_scenes(Some(enum_scenes_proc::<F>), (&raw mut state).cast());
         }
@@ -136,6 +145,8 @@ impl SceneRef {
         reason = "a scene always has its backing source; obs_scene_get_source cannot return null"
     )]
     pub fn as_source(&self) -> SourceRef {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         let ptr = unsafe {
             // as doc said "The scene’s source. Does not increment the reference"
             // we should manually add_ref for it
@@ -166,6 +177,8 @@ impl SceneRef {
     /// enumeration and is resumed after the locks are released.
     pub fn enum_items<F: FnMut(&SceneItemRef) -> bool>(&self, callback: F) {
         let mut state = Enumeration::new(callback);
+        // SAFETY: `self.inner` is live and `state` is a local that outlives the
+        // synchronous enumeration; the callback matches the expected signature.
         unsafe {
             obs_scene_enum_items(
                 self.inner,
@@ -215,6 +228,8 @@ impl Default for TransformInfo {
 
 fn from_vec2(value: vec2) -> [f32; 2] {
     // Every vec2 union variant is two plain f32 values.
+    // SAFETY: every field of this bindgen union is plain-old-data covering the same
+    // bytes, so reading any of them is defined.
     unsafe { value.__bindgen_anon_1.ptr }
 }
 
@@ -289,6 +304,7 @@ struct DeferredUpdate(*mut obs_sceneitem_t);
 
 impl Drop for DeferredUpdate {
     fn drop(&mut self) {
+        // SAFETY: `self.0` is the live item `defer_update` began deferring.
         unsafe { obs_sceneitem_defer_update_end(self.0) }
     }
 }
@@ -297,12 +313,16 @@ impl SceneItemRef {
     /// Returns whether the scene item is currently visible.
     #[must_use]
     pub fn visible(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_sceneitem_visible(self.inner) }
     }
 
     /// Returns the item's scene-unique numeric identifier.
     #[must_use]
     pub fn id(&self) -> i64 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_sceneitem_get_id(self.inner) }
     }
 
@@ -317,12 +337,16 @@ impl SceneItemRef {
     /// Returns whether the item is locked against user edits in OBS.
     #[must_use]
     pub fn locked(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_sceneitem_locked(self.inner) }
     }
 
     /// Returns whether the item is a group.
     #[must_use]
     pub fn is_group(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_sceneitem_is_group(self.inner) }
     }
 
@@ -338,6 +362,8 @@ impl SceneItemRef {
     #[must_use]
     pub fn info(&self) -> TransformInfo {
         let mut raw = obs_transform_info::from(TransformInfo::default());
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         unsafe { obs_sceneitem_get_info2(self.inner, &raw mut raw) };
         raw.into()
     }
@@ -345,6 +371,8 @@ impl SceneItemRef {
     /// Replaces the item's full transform (`obs_sceneitem_set_info2`).
     pub fn set_info(&mut self, info: &TransformInfo) {
         let raw = obs_transform_info::from(*info);
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         unsafe { obs_sceneitem_set_info2(self.inner, &raw const raw) }
     }
 
@@ -352,6 +380,8 @@ impl SceneItemRef {
     #[must_use]
     pub fn crop(&self) -> SceneItemCrop {
         let mut raw = obs_sceneitem_crop::default();
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         unsafe { obs_sceneitem_get_crop(self.inner, &raw mut raw) };
         SceneItemCrop {
             left: raw.left,
@@ -369,11 +399,15 @@ impl SceneItemRef {
             right: crop.right,
             bottom: crop.bottom,
         };
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         unsafe { obs_sceneitem_set_crop(self.inner, &raw const raw) }
     }
 
     /// Sets the item's horizontal and vertical scale factors.
     pub fn set_scale(&mut self, scale: [f32; 2]) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the vector is a temporary that outlives the call.
         unsafe { obs_sceneitem_set_scale(self.inner, &to_vec2(scale)) }
     }
 
@@ -381,6 +415,8 @@ impl SceneItemRef {
     /// returns, so several edits apply as one change
     /// (`obs_sceneitem_defer_update_begin`/`_end`).
     pub fn defer_update<R>(&mut self, update: impl FnOnce(&mut Self) -> R) -> R {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_sceneitem_defer_update_begin(self.inner) };
         let _batch = DeferredUpdate(self.inner);
         update(self)
@@ -404,6 +440,8 @@ mod tests {
             crop_to_bounds: true,
         };
         let raw = obs_transform_info::from(info);
+        // SAFETY: every field of this bindgen union is plain-old-data covering the same
+        // bytes, so reading any of them is defined.
         let vec2 = |value: vec2| unsafe { value.__bindgen_anon_1.__bindgen_anon_1 };
         assert_eq!((vec2(raw.pos).x, vec2(raw.pos).y), (12.5, -3.0));
         assert_eq!((vec2(raw.scale).x, vec2(raw.scale).y), (0.5, 2.0));

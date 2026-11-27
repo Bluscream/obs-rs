@@ -73,13 +73,17 @@ impl OutputRef {
     /// Returns [`Error::NulPointer`] if `obs_output_create` fails and returns null.
     pub fn new(id: &CStr, name: &CStr, settings: Option<DataObj<'_>>) -> Result<Self> {
         let settings = match settings {
+            // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
             Some(data) => unsafe { data.as_ptr_mut() },
             None => std::ptr::null_mut(),
         };
+        // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
+        // a `DataObj` that outlives it; libobs takes its own reference.
         let output = unsafe {
             obs_output_create(id.as_ptr(), name.as_ptr(), settings, std::ptr::null_mut())
         };
 
+        // SAFETY: libobs returns null or a new reference, which the wrapper takes over.
         unsafe { Self::from_raw_unchecked(output) }.ok_or(Error::NulPointer("obs_output_cretae"))
     }
 
@@ -98,6 +102,8 @@ impl OutputRef {
         let mut types = Vec::new();
         let mut id = std::ptr::null();
         for idx in 0.. {
+            // SAFETY: `id` is a local out-pointer; libobs bounds-checks `idx` and returns false
+            // past the end.
             unsafe {
                 if !obs_enum_output_types(idx, &raw mut id) {
                     break;
@@ -106,6 +112,8 @@ impl OutputRef {
             if id.is_null() {
                 types.push(String::new());
             } else {
+                // SAFETY: libobs returned true, so `id` points at a registered type id that
+                // lives as long as libobs.
                 types.push(unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned());
             }
         }
@@ -118,6 +126,8 @@ impl OutputRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_output_get_id` returns null.
     pub fn output_id(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_output_get_id(self.inner)) }
             .ok_or(Error::NulPointer("obs_output_get_id"))
     }
@@ -128,57 +138,77 @@ impl OutputRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_output_get_name` returns null.
     pub fn name(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_output_get_name(self.inner)) }
             .ok_or(Error::NulPointer("obs_output_get_name"))
     }
 
     /// Starts the output. Returns `true` if delivery began.
     pub fn start(&mut self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_start(self.inner) }
     }
 
     /// Stops the output gracefully.
     pub fn stop(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_stop(self.inner) }
     }
 
     /// Stops the output immediately, without flushing pending data.
     pub fn force_stop(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_force_stop(self.inner) }
     }
 
     /// Returns whether the output is currently delivering data.
     #[must_use]
     pub fn is_active(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_active(self.inner) }
     }
 
     /// Configures a delivery delay, in seconds. `flags` accepts the
     /// `OBS_OUTPUT_DELAY_*` constants.
     pub fn set_delay(&mut self, delay_secs: u32, flags: u32) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_set_delay(self.inner, delay_secs, flags) }
     }
 
     /// Returns the configured delivery delay, in seconds.
     #[must_use]
     pub fn delay(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_get_delay(self.inner) }
     }
 
     /// Returns whether the output supports pausing.
     #[must_use]
     pub fn can_pause(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_can_pause(self.inner) }
     }
 
     /// Pauses or resumes the output. Returns `true` on success.
     pub fn pause(&mut self, pause: bool) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_pause(self.inner, pause) }
     }
 
     /// Returns whether the output is currently paused.
     #[must_use]
     pub fn is_paused(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_paused(self.inner) }
     }
 
@@ -189,6 +219,8 @@ impl OutputRef {
     /// encoder detaches it. libobs ignores the call while the output is
     /// active.
     pub fn set_video_encoder(&mut self, encoder: &EncoderRef) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to, and so is
+        // the borrowed argument; libobs takes its own reference and bounds-checks `idx`.
         unsafe { obs_output_set_video_encoder(self.inner, encoder.as_ptr_mut()) }
     }
 
@@ -208,6 +240,8 @@ impl OutputRef {
     /// encoder detaches it. libobs ignores the call while the output is
     /// active.
     pub fn set_audio_encoder(&mut self, encoder: &EncoderRef, idx: usize) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to, and so is
+        // the borrowed argument; libobs takes its own reference and bounds-checks `idx`.
         unsafe { obs_output_set_audio_encoder(self.inner, encoder.as_ptr_mut(), idx as _) }
     }
 
@@ -223,6 +257,8 @@ impl OutputRef {
     /// Configures automatic reconnection after a network failure.
     /// `retry_count` of `0` disables reconnection.
     pub fn set_reconnect_settings(&mut self, retry_count: i32, retry_sec: i32) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_set_reconnect_settings(self.inner, retry_count, retry_sec) }
     }
 
@@ -230,6 +266,7 @@ impl OutputRef {
     /// `id`, or `0` if no such type is registered.
     #[must_use]
     pub fn registered_flags(id: &CStr) -> u32 {
+        // SAFETY: `id` is a NUL-terminated string that outlives the call.
         unsafe { obs_get_output_flags(id.as_ptr()) }
     }
 
@@ -241,33 +278,45 @@ impl OutputRef {
     /// responsibility.
     #[must_use]
     pub fn type_data(&self) -> *mut std::ffi::c_void {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_obj_get_data(self.inner.cast()) }
     }
 
     /// Initializes the bound encoders. Returns `true` on success.
     pub fn init_encoders(&mut self, flags: u32) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_initialize_encoders(self.inner, flags) }
     }
 
     /// Returns whether the output is ready to begin capturing data.
     #[must_use]
     pub fn can_start_capture(&self, flags: u32) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_can_begin_data_capture(self.inner, flags) }
     }
 
     /// Begins data capture, returning `true` on success.
     pub fn start_capture(&mut self, flags: u32) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_begin_data_capture(self.inner, flags) }
     }
 
     /// Ends the current data-capture session.
     pub fn stop_capture(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_end_data_capture(self.inner) }
     }
 
     /// Returns the video output bound to this output.
     #[must_use]
     pub fn video(&self) -> VideoRef {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         let video = unsafe { obs_output_video(self.inner) };
         // SAFETY: libobs owns the output's video output until shutdown.
         unsafe { VideoRef::from_raw(video) }
@@ -276,6 +325,8 @@ impl OutputRef {
     /// Returns the audio output bound to this output.
     #[must_use]
     pub fn audio(&self) -> AudioRef {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         let audio = unsafe { obs_output_audio(self.inner) };
         // SAFETY: libobs owns the output's audio output until shutdown.
         unsafe { AudioRef::from_raw(audio) }
@@ -296,24 +347,32 @@ impl OutputRef {
         reason = "public API; taking references is a breaking change, deferred"
     )]
     pub fn set_video_and_audio(&mut self, video: VideoRef, audio: AudioRef) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to; libobs owns
+        // the video/audio outputs until shutdown.
         unsafe { obs_output_set_media(self.inner, video.pointer, audio.pointer) }
     }
 
     /// Returns the total number of bytes the output has delivered.
     #[must_use]
     pub fn total_bytes(&self) -> u64 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_output_get_total_bytes(self.inner) }
     }
 
     /// Returns the number of frames the output has dropped.
     #[must_use]
     pub fn frames_dropped(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         u32::try_from(unsafe { obs_output_get_frames_dropped(self.inner) }).unwrap_or(0)
     }
 
     /// Returns the number of frames the output has delivered.
     #[must_use]
     pub fn total_frames(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         u32::try_from(unsafe { obs_output_get_total_frames(self.inner) }).unwrap_or(0)
     }
 
@@ -324,6 +383,8 @@ impl OutputRef {
     /// its reference too, so the caller can drop it without invalidating
     /// the binding.
     pub fn set_service(&mut self, service: &ServiceRef) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to, and so is
+        // the borrowed argument; libobs takes its own reference and bounds-checks `idx`.
         unsafe { obs_output_set_service(self.inner, service.inner) }
     }
 

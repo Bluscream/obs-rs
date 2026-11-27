@@ -179,6 +179,7 @@ pub struct AsyncVideoSource {
 // `async_mutex` internally; see libobs/obs-source.c). `obs_source_get_ref`
 // and `obs_source_release` use atomic refcounts.
 unsafe impl Send for AsyncVideoSource {}
+// SAFETY: as for `Send`; the only `&self` operation is the thread-safe push.
 unsafe impl Sync for AsyncVideoSource {}
 
 impl_ptr_wrapper!(
@@ -193,6 +194,8 @@ impl AsyncVideoSource {
     /// Push a frame to the source's async video queue. OBS copies the buffer
     /// data; planes only need to live for the duration of this call.
     pub fn output_video(&self, frame: &SourceVideoFrame<'_>) {
+        // SAFETY: the struct is plain C data for which all-zero is a valid value
+        // (null pointers, zero sizes).
         let mut raw: obs_source_frame = unsafe { std::mem::zeroed() };
         for i in 0..8 {
             raw.data[i] = frame.planes[i].data.as_ptr().cast_mut();
@@ -204,6 +207,8 @@ impl AsyncVideoSource {
         raw.format = frame.format.as_raw();
         raw.flip = frame.flip;
         raw.full_range = frame.full_range;
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         unsafe { obs_source_output_video(self.inner, &raw const raw) }
     }
 }
@@ -217,8 +222,10 @@ pub struct AsyncAudioSource {
     inner: *mut obs_source_t,
 }
 
-// SAFETY: see AsyncVideoSource.
+// SAFETY: `obs_source_output_audio` locks the source's audio buffers itself,
+// and the refcount functions are atomic (see `AsyncVideoSource`).
 unsafe impl Send for AsyncAudioSource {}
+// SAFETY: as for `Send`; the only `&self` operation is the thread-safe push.
 unsafe impl Sync for AsyncAudioSource {}
 
 impl_ptr_wrapper!(
@@ -232,6 +239,8 @@ impl_ptr_wrapper!(
 impl AsyncAudioSource {
     /// Push an audio buffer to the source's audio queue. OBS copies internally.
     pub fn output_audio(&self, audio: &SourceAudio<'_>) {
+        // SAFETY: the struct is plain C data for which all-zero is a valid value
+        // (null pointers, zero sizes).
         let mut raw: obs_source_audio = unsafe { std::mem::zeroed() };
         for i in 0..8 {
             raw.data[i] = audio.planes[i].as_ptr();
@@ -241,6 +250,8 @@ impl AsyncAudioSource {
         raw.format = audio.format.as_raw();
         raw.samples_per_sec = audio.samples_per_sec;
         raw.timestamp = audio.timestamp_ns;
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         unsafe { obs_source_output_audio(self.inner, &raw const raw) }
     }
 }
@@ -254,6 +265,7 @@ impl SourceRef {
     /// silently dropped.
     #[must_use]
     pub fn as_async_video(&self) -> Option<AsyncVideoSource> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to.
         let flags = unsafe { obs_source_get_output_flags(self.as_ptr()) };
         if (flags & OBS_SOURCE_ASYNC_VIDEO) != OBS_SOURCE_ASYNC_VIDEO {
             return None;
@@ -266,10 +278,12 @@ impl SourceRef {
     /// `enable_async_audio` (i.e. its `output_flags` set `OBS_SOURCE_AUDIO`).
     #[must_use]
     pub fn as_async_audio(&self) -> Option<AsyncAudioSource> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to.
         let flags = unsafe { obs_source_get_output_flags(self.as_ptr()) };
         if (flags & OBS_SOURCE_AUDIO) != OBS_SOURCE_AUDIO {
             return None;
         }
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to.
         unsafe { AsyncAudioSource::from_raw(self.as_ptr_mut()) }
     }
 }

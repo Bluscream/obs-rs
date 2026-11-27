@@ -175,22 +175,28 @@ impl SourceRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_source_create` fails and returns null.
     pub fn create(id: &CStr, name: &CStr, settings: Option<&DataObj<'_>>) -> Result<Self> {
+        // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
         let settings = settings.map_or(std::ptr::null_mut(), |data| unsafe { data.as_ptr_mut() });
+        // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
+        // a `DataObj` that outlives it; libobs takes its own reference.
         let raw = unsafe {
             obs_source_create(id.as_ptr(), name.as_ptr(), settings, std::ptr::null_mut())
         };
+        // SAFETY: libobs returns null or a new reference, which the wrapper takes over.
         unsafe { Self::from_raw_unchecked(raw) }.ok_or(Error::NulPointer("obs_source_create"))
     }
 
     /// Looks up a public source by UUID (`obs_get_source_by_uuid`).
     #[must_use]
     pub fn by_uuid(uuid: &CStr) -> Option<Self> {
+        // SAFETY: the C string outlives the call; libobs returns null or a new reference.
         unsafe { Self::from_raw_unchecked(obs_get_source_by_uuid(uuid.as_ptr())) }
     }
 
     /// Looks up a public source by name (`obs_get_source_by_name`).
     #[must_use]
     pub fn by_name(name: &CStr) -> Option<Self> {
+        // SAFETY: the C string outlives the call; libobs returns null or a new reference.
         unsafe { Self::from_raw_unchecked(obs_get_source_by_name(name.as_ptr())) }
     }
 
@@ -201,9 +207,12 @@ impl SourceRef {
         let mut types = Vec::new();
         let mut id = std::ptr::null();
         for idx in 0.. {
+            // SAFETY: `id` is a local out-pointer; libobs bounds-checks `idx` and returns false
+            // past the end.
             if !unsafe { obs_enum_input_types(idx, &raw mut id) } {
                 break;
             }
+            // SAFETY: libobs returned true, so `id` is a registered type id; it is copied.
             types.extend(unsafe { cstring_from_ptr(id) });
         }
         types
@@ -215,6 +224,8 @@ impl SourceRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_source_get_uuid` returns null.
     pub fn uuid(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_source_get_uuid(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_uuid"))
     }
@@ -231,6 +242,8 @@ impl SourceRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_source_get_settings` fails and returns null.
     pub fn settings(&self) -> Result<DataObj<'static>> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the getter adds a reference (`obs_data_addref`) that the wrapper takes over.
         unsafe { DataObj::from_raw_unchecked(obs_source_get_settings(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_settings"))
     }
@@ -246,6 +259,8 @@ impl SourceRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_source_get_private_settings` fails and returns null.
     pub fn private_settings(&self) -> Result<DataObj<'static>> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the getter adds a reference (`obs_data_addref`) that the wrapper takes over.
         unsafe { DataObj::from_raw_unchecked(obs_source_get_private_settings(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_private_settings"))
     }
@@ -253,6 +268,8 @@ impl SourceRef {
     /// Returns whether this source is a scene group.
     #[must_use]
     pub fn is_group(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_is_group(self.inner) }
     }
 
@@ -261,6 +278,9 @@ impl SourceRef {
     /// Has no effect unless this source is a filter; sources of any other
     /// kind are silently ignored.
     pub fn do_with_target<F: FnOnce(&mut SourceRef)>(&mut self, func: F) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // for a filter, `obs_filter_get_target` returns null or the live parent
+        // source, which `from_raw` takes its own reference to.
         unsafe {
             if let Ok(SourceType::Filter) = SourceType::from_raw(obs_source_get_type(self.inner)) {
                 // doc says "Does not increment the reference."
@@ -284,18 +304,24 @@ impl SourceRef {
     /// Returns the source's pre-scale width, in pixels.
     #[must_use]
     pub fn get_base_width(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_get_base_width(self.inner) }
     }
 
     /// Returns the source's pre-scale height, in pixels.
     #[must_use]
     pub fn get_base_height(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_get_base_height(self.inner) }
     }
 
     /// Returns whether the source is currently visible in any scene.
     #[must_use]
     pub fn showing(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_showing(self.inner) }
     }
 
@@ -303,17 +329,23 @@ impl SourceRef {
     /// output.
     #[must_use]
     pub fn active(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_active(self.inner) }
     }
 
     /// Returns whether the source is enabled.
     #[must_use]
     pub fn enabled(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_enabled(self.inner) }
     }
 
     /// Enables or disables the source.
     pub fn set_enabled(&mut self, enabled: bool) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_set_enabled(self.inner, enabled) }
     }
 
@@ -323,6 +355,8 @@ impl SourceRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_source_get_id` returns null.
     pub fn source_id(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_source_get_id(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_id"))
     }
@@ -333,6 +367,8 @@ impl SourceRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_source_get_name` returns null.
     pub fn name(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_source_get_name(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_name"))
     }
@@ -345,6 +381,8 @@ impl SourceRef {
     /// the source keeps its old name.
     pub fn set_name(&mut self, name: &str) -> Result<()> {
         let cstr = CString::new(name)?;
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values or C strings that outlive the call.
         unsafe {
             obs_source_set_name(self.inner, cstr.as_ptr());
         }
@@ -354,17 +392,23 @@ impl SourceRef {
     /// Returns the source's render width, in pixels.
     #[must_use]
     pub fn width(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_get_width(self.inner) }
     }
 
     /// Returns the source's render height, in pixels.
     #[must_use]
     pub fn height(&self) -> u32 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_get_height(self.inner) }
     }
 
     /// Pauses or resumes media playback on this source.
     pub fn media_play_pause(&mut self, pause: bool) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             obs_source_media_play_pause(self.inner, pause);
         }
@@ -372,6 +416,8 @@ impl SourceRef {
 
     /// Restarts media playback from the beginning.
     pub fn media_restart(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             obs_source_media_restart(self.inner);
         }
@@ -379,6 +425,8 @@ impl SourceRef {
 
     /// Stops media playback.
     pub fn media_stop(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             obs_source_media_stop(self.inner);
         }
@@ -386,6 +434,8 @@ impl SourceRef {
 
     /// Advances to the next item in a media playlist.
     pub fn media_next(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             obs_source_media_next(self.inner);
         }
@@ -393,6 +443,8 @@ impl SourceRef {
 
     /// Returns to the previous item in a media playlist.
     pub fn media_previous(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             obs_source_media_previous(self.inner);
         }
@@ -401,17 +453,23 @@ impl SourceRef {
     /// Returns the total duration of the current media, in milliseconds.
     #[must_use]
     pub fn media_duration(&self) -> i64 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_media_get_duration(self.inner) }
     }
 
     /// Returns the current playback position, in milliseconds.
     #[must_use]
     pub fn media_time(&self) -> i64 {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_media_get_time(self.inner) }
     }
 
     /// Seeks to `ms` milliseconds into the current media.
     pub fn media_set_time(&mut self, ms: i64) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_source_media_set_time(self.inner, ms) }
     }
 
@@ -422,12 +480,16 @@ impl SourceRef {
     /// Returns [`Error::EnumOutOfRange`] if libobs reports a state this
     /// crate does not know (for example one added by a newer OBS).
     pub fn media_state(&self) -> Result<MediaState> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         let ret = unsafe { obs_source_media_get_state(self.inner) };
         Ok(MediaState::from_raw(ret)?)
     }
 
     /// Notifies OBS that media playback has started.
     pub fn media_started(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             obs_source_media_started(self.inner);
         }
@@ -435,6 +497,8 @@ impl SourceRef {
 
     /// Notifies OBS that media playback has ended.
     pub fn media_ended(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             obs_source_media_ended(self.inner);
         }
@@ -443,6 +507,8 @@ impl SourceRef {
     /// Skips this video filter for the current frame, passing through the
     /// upstream source's video unchanged.
     pub fn skip_video_filter(&mut self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             obs_source_skip_video_filter(self.inner);
         }
@@ -466,6 +532,8 @@ impl SourceRef {
         direct: GraphicsAllowDirectRendering,
         func: F,
     ) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             if let Ok(SourceType::Filter) = SourceType::from_raw(obs_source_get_type(self.inner))
                 && obs_source_process_filter_begin(self.inner, format.as_raw(), direct.as_raw())
@@ -490,6 +558,8 @@ impl SourceRef {
         technique: &CStr,
         func: F,
     ) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe {
             if let Ok(SourceType::Filter) = SourceType::from_raw(obs_source_get_type(self.inner))
                 && obs_source_process_filter_begin(self.inner, format.as_raw(), direct.as_raw())
@@ -509,6 +579,8 @@ impl SourceRef {
 
     /// Applies updated settings to this source.
     pub fn update_source_settings(&mut self, settings: &mut DataObj) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values or C strings that outlive the call.
         unsafe {
             obs_source_update(self.inner, settings.as_ptr_mut());
         }

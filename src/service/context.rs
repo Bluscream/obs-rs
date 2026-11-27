@@ -193,12 +193,16 @@ impl ServiceRef {
     /// Returns [`Error::NulPointer`] if `obs_service_create` fails and returns null.
     pub fn new(id: &CStr, name: &CStr, settings: Option<DataObj<'_>>) -> Result<Self> {
         let settings = match settings {
+            // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
             Some(data) => unsafe { data.as_ptr_mut() },
             None => std::ptr::null_mut(),
         };
+        // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
+        // a `DataObj` that outlives it; libobs takes its own reference.
         let service = unsafe {
             obs_service_create(id.as_ptr(), name.as_ptr(), settings, std::ptr::null_mut())
         };
+        // SAFETY: libobs returns null or a new reference, which the wrapper takes over.
         unsafe { Self::from_raw_unchecked(service) }.ok_or(Error::NulPointer("obs_service_create"))
     }
 
@@ -209,10 +213,14 @@ impl ServiceRef {
     /// Returns [`Error::NulPointer`] if `obs_service_create_private` fails and returns null.
     pub fn new_private(id: &CStr, name: &CStr, settings: Option<DataObj<'_>>) -> Result<Self> {
         let settings = match settings {
+            // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
             Some(data) => unsafe { data.as_ptr_mut() },
             None => std::ptr::null_mut(),
         };
+        // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
+        // a `DataObj` that outlives it; libobs takes its own reference.
         let service = unsafe { obs_service_create_private(id.as_ptr(), name.as_ptr(), settings) };
+        // SAFETY: libobs returns null or a new reference, which the wrapper takes over.
         unsafe { Self::from_raw_unchecked(service) }
             .ok_or(Error::NulPointer("obs_service_create_private"))
     }
@@ -220,7 +228,9 @@ impl ServiceRef {
     /// Looks up a service by its user-visible name.
     #[must_use]
     pub fn by_name(name: &CStr) -> Option<Self> {
+        // SAFETY: `name` outlives the call; libobs returns null or a new reference.
         let ptr = unsafe { obs_get_service_by_name(name.as_ptr()) };
+        // SAFETY: libobs returns null or a new reference, which the wrapper takes over.
         unsafe { Self::from_raw_unchecked(ptr) }
     }
 
@@ -240,6 +250,8 @@ impl ServiceRef {
         let mut types = Vec::new();
         let mut id: *const std::os::raw::c_char = std::ptr::null();
         for idx in 0.. {
+            // SAFETY: `id` is a local out-pointer; libobs bounds-checks `idx` and returns false
+            // past the end.
             unsafe {
                 if !obs_enum_service_types(idx, &raw mut id) {
                     break;
@@ -248,6 +260,8 @@ impl ServiceRef {
             if id.is_null() {
                 types.push(String::new());
             } else {
+                // SAFETY: libobs returned true, so `id` points at a registered type id that
+                // lives as long as libobs.
                 types.push(unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned());
             }
         }
@@ -257,6 +271,8 @@ impl ServiceRef {
     /// Returns the localized display name registered for `id`, if known.
     #[must_use]
     pub fn display_name_for(id: &CStr) -> Option<CString> {
+        // SAFETY: `id` is a NUL-terminated string that outlives the call; the result is
+        // copied (or null).
         unsafe { cstring_from_ptr(obs_service_get_display_name(id.as_ptr())) }
     }
 
@@ -266,6 +282,8 @@ impl ServiceRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_service_get_id` returns null.
     pub fn service_id(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_service_get_id(self.inner)) }
             .ok_or(Error::NulPointer("obs_service_get_id"))
     }
@@ -276,6 +294,8 @@ impl ServiceRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_service_get_name` returns null.
     pub fn name(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_service_get_name(self.inner)) }
             .ok_or(Error::NulPointer("obs_service_get_name"))
     }
@@ -287,6 +307,8 @@ impl ServiceRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_service_get_type` returns null.
     pub fn type_id(&self) -> Result<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_service_get_type(self.inner)) }
             .ok_or(Error::NulPointer("obs_service_get_type"))
     }
@@ -295,6 +317,8 @@ impl ServiceRef {
     /// (e.g. `RTMP`, `RTMPS`, `WHIP`).
     #[must_use]
     pub fn protocol(&self) -> Option<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_service_get_protocol(self.inner)) }
     }
 
@@ -303,13 +327,19 @@ impl ServiceRef {
     /// needed is the caller's responsibility.
     #[must_use]
     pub fn settings(&self) -> Option<DataObj<'_>> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         let raw = unsafe { obs_service_get_settings(self.inner) };
+        // SAFETY: `raw` carries the reference added by the getter above.
         unsafe { DataObj::from_raw_unchecked(raw) }
     }
 
     /// Updates the service's settings.
     pub fn update(&mut self, settings: &mut DataObj) {
+        // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
         let ptr = (unsafe { settings.as_ptr_mut() }).cast::<obs_data_t>();
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to; `ptr` comes
+        // from the borrowed settings, which outlive the call.
         unsafe { obs_service_update(self.inner, ptr) }
     }
 
@@ -317,6 +347,8 @@ impl ServiceRef {
     /// reports a null value.
     #[must_use]
     pub fn connect_info(&self, kind: ConnectInfo) -> Option<CString> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // `cstring_from_ptr` copies the returned string (or maps null to None).
         unsafe { cstring_from_ptr(obs_service_get_connect_info(self.inner, kind.as_raw())) }
     }
 
@@ -324,6 +356,8 @@ impl ServiceRef {
     /// connection attempt.
     #[must_use]
     pub fn can_try_to_connect(&self) -> bool {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
         unsafe { obs_service_can_try_to_connect(self.inner) }
     }
 
@@ -332,6 +366,8 @@ impl ServiceRef {
     #[must_use]
     pub fn max_fps(&self) -> i32 {
         let mut fps: std::os::raw::c_int = 0;
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         unsafe { obs_service_get_max_fps(self.inner, &raw mut fps) };
         fps
     }
@@ -341,6 +377,8 @@ impl ServiceRef {
     pub fn max_bitrate(&self) -> (i32, i32) {
         let mut video: std::os::raw::c_int = 0;
         let mut audio: std::os::raw::c_int = 0;
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         unsafe { obs_service_get_max_bitrate(self.inner, &raw mut video, &raw mut audio) };
         (video, audio)
     }
@@ -350,10 +388,14 @@ impl ServiceRef {
     pub fn supported_resolutions(&self) -> Vec<Resolution> {
         let mut ptr: *mut obs_service_resolution = std::ptr::null_mut();
         let mut count: usize = 0;
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments point at locals that outlive the call.
         unsafe { obs_service_get_supported_resolutions(self.inner, &raw mut ptr, &raw mut count) };
         if ptr.is_null() || count == 0 {
             return Vec::new();
         }
+        // SAFETY: libobs returned `count` initialised resolutions at non-null `ptr`, owned
+        // by the service and only read before this function returns.
         let slice = unsafe { std::slice::from_raw_parts(ptr, count) };
         slice.iter().map(|r| Resolution::new(r.cx, r.cy)).collect()
     }
@@ -366,13 +408,17 @@ impl ServiceRef {
         audio_settings: Option<&mut DataObj>,
     ) {
         let video = match video_settings {
+            // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
             Some(s) => (unsafe { s.as_ptr_mut() }).cast::<obs_data_t>(),
             None => std::ptr::null_mut(),
         };
         let audio = match audio_settings {
+            // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
             Some(s) => (unsafe { s.as_ptr_mut() }).cast::<obs_data_t>(),
             None => std::ptr::null_mut(),
         };
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to; the settings
+        // pointers are null or come from the borrowed settings.
         unsafe { obs_service_apply_encoder_settings(self.inner, video, audio) }
     }
 }

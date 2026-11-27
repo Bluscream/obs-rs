@@ -67,7 +67,9 @@ impl<'a> EncoderFrame<'a> {
     /// slice.
     #[must_use]
     pub unsafe fn plane(&self, idx: usize, len: usize) -> &'a [u8] {
-        std::slice::from_raw_parts(self.raw.data[idx], len)
+        // SAFETY: the caller guarantees `len` bytes of plane `idx` are readable
+        // and unaliased for `'a`, the lifetime of the borrowed frame.
+        unsafe { std::slice::from_raw_parts(self.raw.data[idx], len) }
     }
 
     /// Returns the row stride in bytes for plane `idx`.

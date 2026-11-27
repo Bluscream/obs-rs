@@ -23,6 +23,7 @@ impl GlobalContext {
     /// Invokes `func` with a borrowed reference to the global audio
     /// output.
     pub fn with_audio<T, F: FnOnce(&AudioRef) -> T>(&self, func: F) -> T {
+        // SAFETY: libobs owns its main audio output until shutdown.
         let audio = unsafe { AudioRef::from_raw(obs_get_audio()) };
         func(&audio)
     }
