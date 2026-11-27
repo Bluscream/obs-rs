@@ -238,7 +238,7 @@ pub fn probe() -> String {
     let mut settings = DataObj::new();
     settings.set_string(c"server", c"rtmp://127.0.0.1/probe");
     settings.set_string(c"key", c"not-logged");
-    let mut service = match ServiceRef::new_private(ID, c"kitchen sink probe", Some(settings)) {
+    let mut service = match ServiceRef::new_private(ID, c"kitchen sink probe", Some(&settings)) {
         Ok(service) => service,
         Err(err) => return format!("Service create failed: {err}"),
     };

@@ -85,12 +85,11 @@ impl OutputRef {
     /// # Errors
     ///
     /// Returns [`Error::NulPointer`] if `obs_output_create` fails and returns null.
-    pub fn new(id: &CStr, name: &CStr, settings: Option<DataObj<'_>>) -> Result<Self> {
-        let settings = match settings {
-            // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
-            Some(data) => unsafe { data.as_ptr_mut() },
-            None => std::ptr::null_mut(),
-        };
+    pub fn new(id: &CStr, name: &CStr, settings: Option<&DataObj<'_>>) -> Result<Self> {
+        let settings = settings.map_or(std::ptr::null_mut(), |data| {
+            // SAFETY: the caller's borrowed `DataObj` outlives the call below.
+            unsafe { data.as_ptr_mut() }
+        });
         // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
         // a `DataObj` that outlives it; libobs takes its own reference.
         let output = unsafe {
