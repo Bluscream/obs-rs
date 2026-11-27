@@ -1,49 +1,52 @@
 # Avatar Plugin
 
-Плагин рендерит простой аватар в OBS. Перехватывает input с клавиатуры и мыши и анимирования аватара.
+**English** | [Deutsch](README_de.md) | [Русский](README_ru.md)
 
-Для тестов есть `examples`:
+The plugin renders a simple avatar in OBS. It captures keyboard and mouse input and animates the avatar from it.
 
-- `cargo run --release --package avatar-plugin --example wayland_keyboard_capture --features wayland`: проверка захвата клавиш.
+There are `examples` for testing:
 
-> [!warn] Для wayland читает напрямую с утройств.
+- `cargo run --release --package avatar-plugin --example wayland_keyboard_capture --features wayland`: checks key capture.
+
+> [!WARNING]
+> On Wayland it reads directly from the input devices.
 
 ## Plugin Settings
 
 ### Avatar Structure
 
-Для загрузки аватар используется `loader.rs`.
+The avatar is loaded by `loader.rs`.
 
 ```
 bongo_cat/
 ├── face/
-│   ├── config.json       # Конфигурация выражений лица
-│   ├── 0.png            # Нейтральное лицо
-│   ├── 1.png            # Счастливое лицо
-│   ├── 2.png            # Грустное лицо
-│   └── 3.png            # Удивленное лицо
+│   ├── config.json       # Facial expression configuration
+│   ├── 0.png            # Neutral face
+│   ├── 1.png            # Happy face
+│   ├── 2.png            # Sad face
+│   └── 3.png            # Surprised face
 │
 └── mode/
-    ├── config.json       # Список доступных режимов
+    ├── config.json       # List of available modes
     │
-    ├── keyboard/         # Режим "Keyboard"
+    ├── keyboard/         # "Keyboard" mode
     │   ├── config.json
     │   ├── bg.png
     │   ├── catbg.png
-    │   ├── keyboard/     # Клавиши
+    │   ├── keyboard/     # Keys
     │   │   ├── 0.png
     │   │   ├── 1.png
     │   │   └── ...
-    │   ├── lefthand/     # Левая рука
+    │   ├── lefthand/     # Left hand
     │   │   ├── leftup.png
     │   │   ├── 0.png
     │   │   └── ...
-    │   └── righthand/    # Правая рука
+    │   └── righthand/    # Right hand
     │       ├── rightup.png
     │       ├── 0.png
     │       └── ...
     │
-    └── standard/         # Другие режимы
+    └── standard/         # Other modes
         └── ...
 ```
 
@@ -51,16 +54,17 @@ bongo_cat/
 
 ## Implementation
 
-### Deformation (moc3 file, live2d cubism)
+### Deformation (moc3 file, Live2D Cubism)
 
-Live2D Cubims SDK - проприетарная либа, и референс-проекте использует ее, под rust нету порта.
-`.moc3` - скомпилированный файл модели Live2D Cubism 3. Банрный формат, содержит mesh данные (deformation), параметры, деформеры, части модели.
-В reference-проекте загружается через sdk, прогидывает параметры (input) и отрисовыает через нее.
+The Live2D Cubism SDK is a proprietary library; the reference project uses it, and there is no Rust port.
+`.moc3` is a compiled Live2D Cubism 3 model file. It is a binary format containing mesh data (deformation), parameters, deformers and model parts.
+The reference project loads it through the SDK, passes the parameters (input) in and renders through it.
 
-> [!note] сейчас я пишу для голого png.
-> треубется добавить физику и деформацию
+> [!NOTE]
+> For now I am writing this for plain PNGs.
+> Physics and deformation still need to be added.
 
-Для динамической руки нужна *rigid deformation*, нативно это можно сделать через `atan2` для вычисления угла поворота, scaling точка крепления на аватар.
+A dynamic hand needs *rigid deformation*. Natively this can be done with `atan2` to compute the rotation angle, plus scaling of the attachment point on the avatar.
 
 ### Windows
 
@@ -68,22 +72,23 @@ Live2D Cubims SDK - проприетарная либа, и референс-п�
 
 ### X11
 
-- XInput2 и XRecord
+- XInput2 and XRecord
 
 ### Wayland
 
-Перехват input реализован на основе evdev, то есть прямого доступк к устройствам.
-Далее планируется переход на udev и polkit.
+Input capture is based on evdev, i.e. direct access to the devices.
+A move to udev and polkit is planned.
 
-Сейчас сканирует все клавиатурные устройства в `/dev/input/event*`, определяет по клавишам `A`, `Z`, `Enter`.
-Обработка нажатий работает через Non-Blocking Polling. Для каждого события вызывается callback.
+It currently scans all keyboard devices in `/dev/input/event*` and identifies them by the keys `A`, `Z` and `Enter`.
+Key presses are handled with non-blocking polling. A callback is called for every event.
 
-> [!note] Повышенные привилегии для работы
-> сейчас требуются права для перехвата: `sudo usermod -a -G input $USER ; newgrp input`
-> либо запускать от root
+> [!NOTE]
+> Elevated privileges required
+> Capturing currently needs permissions: `sudo usermod -a -G input $USER ; newgrp input`
+> or running as root.
 
-Работает в одном потокe c неблокирующим вводом/выводом. Для каждого дескриптора устанавливается `O_NONBLOCK`.
-`InputCapture:pool` вызывается каждый кадр из `video_tick`, опрашивает все устройства, вызывает `device.fetch_events()`.
+It runs in a single thread with non-blocking I/O. `O_NONBLOCK` is set on every descriptor.
+`InputCapture::poll` is called every frame from `video_tick`, polls all devices and calls `device.fetch_events()`.
 
 ```rust
 let fd = device.as_raw_fd();
@@ -93,8 +98,8 @@ libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
 
 ## Examples
 
-- [[./examples/wayland_keyboard_capture.rs]] - демпонстрация захвата input за wayland
-- [[./examples/avatar_render.rs]] - демпонстрация рендера аватара c деформацией и анимациями
+- [wayland_keyboard_capture.rs](./examples/wayland_keyboard_capture.rs) - demonstrates input capture under Wayland
+- [avatar_render_keyboard.rs](./examples/avatar_render_keyboard.rs), [avatar_render_standard.rs](./examples/avatar_render_standard.rs) - demonstrate rendering the avatar with deformation and animations
 
 ## References
 
@@ -111,11 +116,11 @@ libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
 
 ## Bongobs-Cat-Plugin
 
-Использует Live2D Cubism SDK - проприетарная либа, (`cubism-rs`, `spine-rs`, `inochi2d`). OpenGL. Mesh Deformation через контрольные точки.
-Нужена Mesh деформация.
+Uses the Live2D Cubism SDK, a proprietary library (alternatives: `cubism-rs`, `spine-rs`, `inochi2d`). OpenGL. Mesh deformation through control points.
+Mesh deformation is needed.
 
 ```cpp
-// Hook.cpp - под windows
+// Hook.cpp - Windows only
 
 void Hook::Start() {
     th = new std::thread(&Hook::Run, this);
@@ -123,7 +128,7 @@ void Hook::Start() {
 }
 
 void Hook::Run() {
-    // Зарегистрировать hooks
+    // Register hooks
     // Message loop
     while ((bRet = GetMessage(&msg, 0, 0, 0)) != 0) {
         if (isExist) break;  // simple flag
@@ -131,17 +136,17 @@ void Hook::Run() {
     }
 }
 
-// Callback вызывается из Windows message loop
+// The callback is called from the Windows message loop
 LRESULT Hook::KeyboardHookProc(...) {
     eventManager->KeyEventDown(key);  // update state
     return CallNextHookEx(...);
 }
 ```
 
-1. **Detached thread** - не нужно join
-2. **Message loop** - естественно завершается
-3. **Простое состояние** - массив bool для клавиш
-4. **Polling из модели** - `GetKeySignal(key)`
+1. **Detached thread** - no join needed
+2. **Message loop** - ends naturally
+3. **Simple state** - a bool array for the keys
+4. **Polling from the model** - `GetKeySignal(key)`
 
 ## License
 
