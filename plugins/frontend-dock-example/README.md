@@ -19,6 +19,11 @@ cargo build --release -p frontend-dock-example
 Copy `target/release/libfrontend_dock_example.so` to
 `~/.config/obs-studio/plugins/frontend-dock-example/bin/64bit/` and restart OBS.
 
+For Windows, cross-compile from Linux with [`cross/windows`](../../cross/windows/README.md) and
+copy `target/windows-dist/frontend_dock_example` into `%ProgramData%\obs-studio\plugins\`.
+The Windows build loads in OBS 32.1.2 (Qt 6.8.3) and 33.0.3 (Qt 6.11.1) and registers the
+**Rust Dock Example** dock (Docks menu).
+
 ## Notes
 
 - OBS owns the `QApplication`; the plugin only creates widgets, on the UI thread.

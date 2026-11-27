@@ -1,0 +1,43 @@
+# Cross-compiling plugins for Windows x64
+
+Builds an obs-rs plugin for `x86_64-pc-windows-msvc` on a Linux host, with no toolchain on the
+Windows side:
+
+- [`cargo-xwin`](https://github.com/rust-cross/cargo-xwin) supplies `clang-cl`, `lld-link` and
+  the MSVC CRT / Windows SDK (downloaded on first run, cached in `XWIN_CACHE_DIR`).
+- `obs.lib` and `obs-frontend-api.lib` are import libraries generated (`llvm-dlltool`) from the
+  export tables of `obs.dll` / `obs-frontend-api.dll` copied from the target OBS install, so they
+  match that release exactly.
+- Qt comes from [aqtinstall](https://github.com/miurahr/aqtinstall) (MSVC 2022 build, `qtbase` +
+  `qttools`). `qtrs`'s build script only runs `qmake6 -query`, so [`qmake6`](qmake6) is a shim
+  answering those queries for the Windows Qt; no qtrs patch is needed.
+
+## Matching the target OBS
+
+Use the Qt version that OBS ships (the file version of `Qt6Core.dll` in
+`C:\Program Files\obs-studio\bin\64bit`); OBS 32.1.2 ships Qt 6.8.3, the default here. A plugin
+built against an older Qt 6 minor than the one OBS runs works; a newer one may not.
+
+## Build
+
+```bash
+docker build -t obsrs-xwin cross/windows
+docker run --rm -v "$PWD":/src -w /src \
+  -v /path/to/obs-dlls:/obs-dll:ro -e OBS_DLL_DIR=/obs-dll \
+  -v obsrs-xwin-cache:/cache \
+  obsrs-xwin bash cross/windows/build.sh
+```
+
+The `obs-sys-rs/obs-v32` submodule must be checked out. `PLUGIN` selects the package
+(default `frontend-dock-example`), `QT_VERSION` the Qt release.
+
+The result is `target/windows-dist/<module>/`, laid out for OBS's per-machine plugin directory:
+
+```
+%ProgramData%\obs-studio\plugins\<module>\bin\64bit\<module>.dll
+```
+
+`<module>` must equal the DLL's base name (`frontend_dock_example`). Any Qt DLL the plugin
+imports that OBS does not ship is copied next to it; OBS adds the plugin's `bin\64bit` to the DLL
+search path while loading it. The dock example only imports `Qt6Core`, `Qt6Gui` and
+`Qt6Widgets`, which OBS provides.

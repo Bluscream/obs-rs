@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Stand-in for the Windows Qt's qmake.exe, which cannot run on the Linux build host. qtrs's
+# build script only runs `qmake6 -query <KEY>`, so answer those keys for the MSVC Qt under
+# $QT_MSVC_DIR (e.g. <aqt-root>/6.8.3/msvc2022_64).
+set -euo pipefail
+: "${QT_MSVC_DIR:?QT_MSVC_DIR must point at the MSVC Qt prefix}"
+[[ ${1:-} == -query ]] || { echo "qmake6 shim: only -query is supported" >&2; exit 2; }
+case ${2:-} in
+  QT_VERSION) echo "${QT_VERSION:?QT_VERSION must be set}" ;;
+  QT_INSTALL_PREFIX) echo "$QT_MSVC_DIR" ;;
+  QT_INSTALL_LIBS) echo "$QT_MSVC_DIR/lib" ;;
+  QT_INSTALL_HEADERS) echo "$QT_MSVC_DIR/include" ;;
+  *) echo "qmake6 shim: unsupported key '${2:-}'" >&2; exit 2 ;;
+esac

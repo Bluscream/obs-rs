@@ -324,6 +324,10 @@ fn main() {
         // drop them from the generated bindings. Includes ARMv9 FP8 ("modal
         // float", mfloat8x…) variants pulled in by newer Xcode toolchains.
         .blocklist_type("(u?int|m?float|bfloat|poly)[0-9]+x[0-9]+x[0-9]+_t")
+        // The MSVC CRT's <string.h> declares these with `size_t` as `c_ulonglong`, which
+        // rustc flags as a mismatched redefinition of the runtime symbols std links
+        // (`suspicious_runtime_symbol_definitions`). They are not OBS API; use `core::ptr`.
+        .blocklist_function("mem(cmp|cpy|move|set)|strlen")
         .derive_default(true)
         .parse_callbacks(Box::new(bindgen::CargoCallbacks::new()));
 
