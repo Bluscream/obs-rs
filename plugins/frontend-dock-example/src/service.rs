@@ -45,10 +45,7 @@ impl Serviceable for KitchenSinkService {
         ID
     }
 
-    fn create(
-        context: &mut CreatableServiceContext<'_>,
-        _service: ServiceRef,
-    ) -> Result<Self, CreateError> {
+    fn create(context: &mut CreatableServiceContext<'_>) -> Result<Self, CreateError> {
         let mut service = Self {
             url: c"rtmp://127.0.0.1/kitchen-sink".to_owned(),
             key: CString::default(),

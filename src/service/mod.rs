@@ -49,10 +49,7 @@
 //! impl Serviceable for MyTwitch {
 //!     fn get_id() -> &'static CStr { c"my_twitch" }
 //!
-//!     fn create(
-//!         ctx: &mut CreatableServiceContext<'_>,
-//!         _service: ServiceRef,
-//!     ) -> Result<Self, CreateError> {
+//!     fn create(ctx: &mut CreatableServiceContext<'_>) -> Result<Self, CreateError> {
 //!         let url = ctx
 //!             .settings
 //!             .get::<CString>(c"server")
