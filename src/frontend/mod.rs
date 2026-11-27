@@ -195,26 +195,44 @@ pub fn set_transition_duration_ms(duration_ms: i32) {
     unsafe { obs_frontend_set_transition_duration(duration_ms as c_int) }
 }
 
-/// Returns the studio-mode T-bar position in the range `0..=100`.
+// OBS Studio only creates the T-bar widget while studio mode is on, and
+// deletes it (without clearing its pointer) when studio mode is turned off;
+// its frontend functions dereference that pointer unconditionally. Every
+// T-bar call is therefore only made while studio mode is active, which
+// these functions check on the calling (UI) thread.
+
+/// Returns the studio-mode T-bar position (`0..=1023`), or `None` outside
+/// studio mode, where OBS has no T-bar.
 #[must_use]
-pub fn tbar_position() -> i32 {
-    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
-    // false) instead of dereferencing anything when OBS Studio's UI is not running.
-    unsafe { obs_frontend_get_tbar_position() as i32 }
+pub fn tbar_position() -> Option<i32> {
+    // SAFETY: no pointer arguments, and studio mode is active, so OBS's T-bar
+    // widget exists.
+    preview_program_mode_active().then(|| unsafe { obs_frontend_get_tbar_position() as i32 })
 }
 
-/// Sets the studio-mode T-bar position. Valid range is `0..=100`.
-pub fn set_tbar_position(position: i32) {
-    // SAFETY: plain value argument; see the no-argument calls above.
-    unsafe { obs_frontend_set_tbar_position(position as c_int) }
+/// Sets the studio-mode T-bar position (`0..=1023`). Returns `false`, doing
+/// nothing, outside studio mode. Call it on the UI thread: OBS applies it
+/// later on that thread.
+#[must_use = "false means OBS is not in studio mode and nothing happened"]
+pub fn set_tbar_position(position: i32) -> bool {
+    let active = preview_program_mode_active();
+    if active {
+        // SAFETY: plain value argument, and studio mode is active.
+        unsafe { obs_frontend_set_tbar_position(position as c_int) };
+    }
+    active
 }
 
 /// Releases the T-bar after a manual move, allowing OBS to finish the
-/// transition.
-pub fn release_tbar() {
-    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
-    // false) instead of dereferencing anything when OBS Studio's UI is not running.
-    unsafe { obs_frontend_release_tbar() }
+/// transition. Returns `false`, doing nothing, outside studio mode.
+#[must_use = "false means OBS is not in studio mode and nothing happened"]
+pub fn release_tbar() -> bool {
+    let active = preview_program_mode_active();
+    if active {
+        // SAFETY: no pointer arguments, and studio mode is active.
+        unsafe { obs_frontend_release_tbar() };
+    }
+    active
 }
 
 /// Whether studio (preview/program) mode is enabled.
