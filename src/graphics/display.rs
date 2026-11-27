@@ -264,7 +264,7 @@ impl<'a, S> DrawCallbackId<'a, S> {
         assert_eq!(self.display, display.inner);
         let ptr = self.data;
         unsafe {
-            obs_display_add_draw_callback(
+            obs_display_remove_draw_callback(
                 self.display,
                 Some(std::mem::transmute::<
                     *const std::ffi::c_void,
