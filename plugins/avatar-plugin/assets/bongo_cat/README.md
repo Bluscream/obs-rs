@@ -1,10 +1,12 @@
 # Bongo Cat Avatar Configuration
 
+**English** | [Deutsch](README_de.md) | [Русский](README_ru.md)
+
 ## Configuration
 
 ### avatar.json
 
-Main configuration file, describing the entire avatar and used as input for obs plugin:
+Main configuration file: describes the whole avatar and is the input for the OBS plugin:
 
 ```json
 {
@@ -24,19 +26,19 @@ Main configuration file, describing the entire avatar and used as input for obs 
 }
 ```
 
-**Основные секции:**
+**Main sections:**
 
-- `settings` - общие настройки
-- `faces` - конфигурация выражений лица
-- `modes` - список и настройки режимов
-- `keybindings` - привязки клавиш
-- `animation` - параметры анимации
-- `rendering` - настройки рендеринга
-- `audio` - настройки аудио-реактивности
+- `settings` - general settings
+- `faces` - facial expression configuration
+- `modes` - list and settings of the modes
+- `keybindings` - key bindings
+- `animation` - animation parameters
+- `rendering` - rendering settings
+- `audio` - audio reactivity settings
 
-### 2. face/config.json
+### face/config.json
 
-Привязка горячих клавиш к выражениям лица:
+Binds hotkeys to facial expressions:
 
 ```json
 {
@@ -45,21 +47,21 @@ Main configuration file, describing the entire avatar and used as input for obs 
 }
 ```
 
-**Поля:**
+**Fields:**
 
-- `HotKey` - массив клавиш для переключения
-- `FaceImageName` - соответствующие изображения
+- `HotKey` - keys that switch the expression
+- `FaceImageName` - the matching images
 
-**Выражения:**
+**Expressions:**
 
-- F1 (0.png) - Нейтральное
-- F2 (1.png) - Счастливое
-- F3 (2.png) - Грустное
-- F4 (3.png) - Удивленное
+- F1 (0.png) - Neutral
+- F2 (1.png) - Happy
+- F3 (2.png) - Sad
+- F4 (3.png) - Surprised
 
-### 3. mode/config.json
+### mode/config.json
 
-Список доступных режимов:
+List of available modes:
 
 ```json
 {
@@ -67,13 +69,13 @@ Main configuration file, describing the entire avatar and used as input for obs 
 }
 ```
 
-**Поля:**
+**Fields:**
 
-- `ModelPath` - массив имён папок с режимами
+- `ModelPath` - folder names of the modes
 
-### 4. mode/{mode_name}/config.json
+### mode/{mode_name}/config.json
 
-Конфигурация конкретного режима (например, `keyboard`):
+Configuration of a single mode (for example `keyboard`):
 
 ```json
 {
@@ -99,78 +101,83 @@ Main configuration file, describing the entire avatar and used as input for obs 
 }
 ```
 
-**Секции:**
+**Sections:**
 
-#### Фоны
+#### Backgrounds
 
-- `BackgroundImageName` - основной фон
-- `CatBackgroundImageName` - фон с котом
+- `BackgroundImageName` - main background
+- `CatBackgroundImageName` - background with the cat
 
-#### Live2D модель (опционально)
+#### Live2D model (optional)
 
-- `HasModel` - использовать ли Live2D модель
-- `CatModelPath` - путь к модели
+- `HasModel` - whether to use a Live2D model
+- `CatModelPath` - path to the model
 
-#### Клавиши
+#### Keys
 
-- `KeysImagePath` - папка с изображениями клавиш
-- `KeysImageName` - список файлов изображений
-- `KeyUse` - привязка к клавишам клавиатуры
+- `KeysImagePath` - folder with the key images
+- `KeysImageName` - list of image files
+- `KeyUse` - keyboard keys they are bound to
 
-#### Левая рука
+#### Left hand
 
-- `ModelHasLeftHandModel` - использовать ли Live2D (обычно false)
-- `LeftHandImagePath` - папка с анимацией
-- `LeftHandUpImageName` - рука в поднятом состоянии
-- `LeftHandImageName` - кадры анимации нажатия
+- `ModelHasLeftHandModel` - whether to use Live2D (usually false)
+- `LeftHandImagePath` - folder with the animation
+- `LeftHandUpImageName` - hand in the raised position
+- `LeftHandImageName` - frames of the key-press animation
 
-#### Правая рука
+#### Right hand
 
-- `ModelHasRightHandModel` - использовать ли Live2D
-- `RightHandImagePath` - папка с анимацией
-- `RightHandUpImageName` - рука в поднятом состоянии
-- `RightHandImageName` - кадры анимации нажатия
+- `ModelHasRightHandModel` - whether to use Live2D
+- `RightHandImagePath` - folder with the animation
+- `RightHandUpImageName` - hand in the raised position
+- `RightHandImageName` - frames of the key-press animation
 
-## 🎮 Привязки клавиш
+## 🎮 Key bindings
 
-### Выражения лица
+> [!NOTE]
+> Expressions switch with the keys from `face/config.json` (F1–F4) and also with the number
+> keys 1–4; 0 or Escape clears the face. Switching modes with keys 1–5 is not implemented in
+> the plugin yet.
 
-| Клавиша | Выражение   | Файл  |
-| ------- | ----------- | ----- |
-| F1      | Нейтральное | 0.png |
-| F2      | Счастливое  | 1.png |
-| F3      | Грустное    | 2.png |
-| F4      | Удивленное  | 3.png |
+### Facial expressions
 
-### Переключение режимов
+| Key | Expression | File  |
+| --- | ---------- | ----- |
+| F1  | Neutral    | 0.png |
+| F2  | Happy      | 1.png |
+| F3  | Sad        | 2.png |
+| F4  | Surprised  | 3.png |
 
-| Клавиша | Режим        |
-| ------- | ------------ |
-| 1       | Keyboard     |
-| 2       | Standard     |
-| 3       | Feixue       |
-| 4       | Bilibili Duo |
-| 5       | Mania        |
+### Switching modes
 
-### Действия в режиме Keyboard
+| Key | Mode         |
+| --- | ------------ |
+| 1   | Keyboard     |
+| 2   | Standard     |
+| 3   | Feixue       |
+| 4   | Bilibili Duo |
+| 5   | Mania        |
 
-| Клавиша | Действие       | Изображение    |
-| ------- | -------------- | -------------- |
-| lctrl   | Клавиша 0      | keyboard/0.png |
-| lshift  | Клавиша 1      | keyboard/1.png |
-| r       | Клавиша 2      | keyboard/2.png |
-| down    | Стрелка вниз   | keyboard/3.png |
-| right   | Стрелка вправо | keyboard/4.png |
-| left    | Стрелка влево  | keyboard/5.png |
-| up      | Стрелка вверх  | keyboard/6.png |
+### Actions in Keyboard mode
 
-## 🎨 Создание своих конфигураций
+| Key    | Action      | Image          |
+| ------ | ----------- | -------------- |
+| lctrl  | Key 0       | keyboard/0.png |
+| lshift | Key 1       | keyboard/1.png |
+| r      | Key 2       | keyboard/2.png |
+| down   | Arrow down  | keyboard/3.png |
+| right  | Arrow right | keyboard/4.png |
+| left   | Arrow left  | keyboard/5.png |
+| up     | Arrow up    | keyboard/6.png |
 
-### Добавление нового выражения лица
+## 🎨 Creating your own configurations
 
-1. Создайте PNG файл (например, `4.png`)
-2. Поместите в `face/`
-3. Обновите `face/config.json`:
+### Adding a facial expression
+
+1. Create a PNG file (for example `4.png`)
+2. Put it into `face/`
+3. Update `face/config.json`:
 
 ```json
 {
@@ -179,15 +186,15 @@ Main configuration file, describing the entire avatar and used as input for obs 
 }
 ```
 
-### Создание нового режима
+### Creating a mode
 
-1. Создайте папку `mode/my_mode/`
-2. Добавьте необходимые ресурсы:
-   - `bg.png` - фон
-   - `catbg.png` - фон с котом
-   - `lefthand/` - папка с анимацией
-   - `righthand/` - папка с анимацией
-3. Создайте `config.json`:
+1. Create the folder `mode/my_mode/`
+2. Add the required assets:
+   - `bg.png` - background
+   - `catbg.png` - background with the cat
+   - `lefthand/` - folder with the animation
+   - `righthand/` - folder with the animation
+3. Create `config.json`:
 
 ```json
 {
@@ -203,93 +210,95 @@ Main configuration file, describing the entire avatar and used as input for obs 
 }
 ```
 
-4. Добавьте в `mode/config.json`:
+4. Add it to `mode/config.json`:
 
 ```json
 {
   "ModelPath": [
     "standard",
     "keyboard",
-    "my_mode" // ← новый режим
+    "my_mode" // ← new mode
   ]
 }
 ```
 
-## 📐 Требования к изображениям
+## 📐 Image requirements
 
-### Общие
+### General
 
-- **Формат**: PNG с альфа-каналом
-- **Цветовой режим**: RGBA
-- **Прозрачность**: Требуется для корректного наложения
+- **Format**: PNG with an alpha channel
+- **Color mode**: RGBA
+- **Transparency**: required for correct layering
 
-### Рекомендуемые размеры
+### Recommended sizes
 
-#### Фоны
+#### Backgrounds
 
-- `bg.png`: 1280x768 или больше
-- `catbg.png`: 1280x768 или больше
+- `bg.png`: 1280x768 or larger
+- `catbg.png`: 1280x768 or larger
 
-#### Выражения лица
+#### Facial expressions
 
-- Размер: ~400x400px
-- Позиция: Центрировано на голове кота
+- Size: ~400x400px
+- Position: centered on the cat's head
 
-#### Руки
+#### Hands
 
-- Размер: ~300x400px
-- Точка вращения: У основания (плечо)
+- Size: ~300x400px
+- Pivot: at the base (shoulder)
 
-#### Клавиши
+#### Keys
 
-- Размер: ~150x150px
-- Прозрачный фон обязателен
+- Size: ~150x150px
+- Transparent background required
 
-## 🔧 Использование в коде
+## 🔧 Using it in code
 
-### Загрузка через loader
+### Loading through the loader
 
 ```rust
 use crate::loader::Avatar;
 use std::path::Path;
 
-// Загрузить аватар
-let avatar = Avatar::load(Path::new("./assets/bongo_cat"))?;
+// Load the avatar
+let avatar = Avatar::load_from_file(Path::new("./assets/bongo_cat"))?;
+// or with the settings from avatar.json:
+// let avatar = Avatar::load_from_config(Path::new("./assets/bongo_cat/avatar.json"))?;
 
-// Получить режим
+// Get a mode
 let keyboard = avatar.get_mode("keyboard").unwrap();
 
-// Получить выражение
+// Get an expression
 let happy_face = avatar.get_face_by_key("f2").unwrap();
 ```
 
-### Обработка событий
+### Handling events
 
 ```rust
-// Нажатие F2 - сменить на счастливое лицо
+// F2 pressed - switch to the happy face
 if key == "f2" {
     if let Some(face) = avatar.get_face_by_key("f2") {
-        // Отобразить face.data
+        // Display face.data
     }
 }
 
-// Нажатие клавиши - анимация
+// Key pressed - animation
 if let Some(mode) = avatar.get_mode("keyboard") {
     if let Some(key_img) = mode.key_images.get("lctrl") {
-        // Показать нажатие клавиши
+        // Show the key press
     }
 }
 ```
 
-## 📝 Примечания
+## 📝 Notes
 
-- Все пути в конфигах относительны к папке аватара
-- Порядок элементов в массивах важен (индексы соответствуют друг другу)
-- Live2D модели опциональны, можно использовать только PNG
-- Для лучшей производительности используйте оптимизированные PNG
+- All paths in the configs are relative to the avatar folder
+- The order of array elements matters (the indices correspond to each other)
+- Live2D models are optional; plain PNGs work too
+- Use optimized PNGs for better performance
 
-## 🔗 Связанное
+## 🔗 Related
 
-- [LOADER_GUIDE.md](../../LOADER_GUIDE.md) - API загрузчика
-- [avatar.json](avatar.json) - Главная конфигурация
+- [loader.rs](../../src/loader.rs) - loader API
+- [avatar.json](avatar.json) - main configuration
 - Reference: [Bongobs Cat Plugin](https://github.com/a1928370421/Bongobs-Cat-Plugin)

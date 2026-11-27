@@ -16,12 +16,15 @@ crate version targets a _range_ of supported OBS versions; you pick which one
 to build against via a Cargo feature on `obs-rs` (and, on NixOS, the
 matching dev shell).
 
-| `obs-rs` | `obs-sys-rs` | OBS Studio line | Cargo feature      | Nix dev shell               |
-| -------- | ------------ | --------------- | ------------------ | --------------------------- |
-| 0.5.x    | 0.4.x        | v30 (≥ 30.2.3)  | `obs-30`           | `nix develop .#obs-v30`     |
-| 0.5.x    | 0.4.x        | v31 (≥ 31.0.3)  | `obs-31`           | `nix develop .#obs-v31`     |
-| 0.5.x    | 0.4.x        | v32 (≥ 32.1.0)  | `obs-32`           | `nix develop` (= `obs-v32`) |
-| 0.5.x    | 0.4.x        | v33 (≥ 33.0.3)  | `obs-33` (default) | none yet (see below)        |
+| OBS Studio line | Cargo feature      | Nix dev shell               |
+| --------------- | ------------------ | --------------------------- |
+| v30 (≥ 30.2.3)  | `obs-30`           | `nix develop .#obs-v30`     |
+| v31 (≥ 31.0.3)  | `obs-31`           | `nix develop .#obs-v31`     |
+| v32 (≥ 32.1.0)  | `obs-32`           | `nix develop` (= `obs-v32`) |
+| v33 (≥ 33.0.3)  | `obs-33` (default) | none yet (see below)        |
+
+The workspace crates are currently versioned `0.1.0` and are not published from this
+fork; depend on them via git (see [Usage](#usage)).
 
 The default feature is `obs-33` — the latest stable OBS major. To build against
 an older major, set `default-features = false` and pick exactly one `obs-XX`
@@ -29,7 +32,7 @@ feature in your plugin's `Cargo.toml`:
 
 ```toml
 [dependencies]
-obs-rs = { version = "0.5", default-features = false, features = ["obs-31"] }
+obs-rs = { git = "https://github.com/Bluscream/obs-rs", branch = "frontend-api", default-features = false, features = ["obs-31"] }
 ```
 
 Cargo features are additive, so if several `obs-XX` features end up enabled
@@ -54,7 +57,8 @@ the OBS Studio uninstall registry key.
 | `/obs-sys-rs`            | Raw `bindgen` bindings against `<obs/obs.h>`     |
 | `/plugins/avatar-plugin` | Renders an avatar driven by keyboard/mouse input |
 | `/plugins/frontend-dock-example` | Qt dock (via `qtrs`) + frontend streaming events |
-| `/scripts`               | Python helpers (`obsws-python`) for OBS testing  |
+| `/scripts`               | Python helper (`obsws-python`) that drives OBS over obs-websocket |
+| `/cross/windows`         | Cross-compiling plugins for Windows x64 from Linux ([README](cross/windows/README.md)) |
 
 ### Frontend API
 
@@ -80,7 +84,8 @@ Add the wrapper to your plugin crate's `Cargo.toml`, replacing
 
 ```toml
 [dependencies]
-obs-rs = "0.4"
+obs-rs = { git = "https://github.com/Bluscream/obs-rs", branch = "frontend-api" }
+log = "0.4"
 
 [lib]
 name = "<module-name>"
@@ -95,7 +100,7 @@ The shape of a plugin is:
 4. Enable those traits in the module's `load` method.
 
 ```rust
-use obs_wrapper::{
+use obs_rs::{
     prelude::*,
     source::*,
     obs_register_module,
@@ -180,12 +185,19 @@ Each trait must be enabled on the source builder via the matching
 
 ### Logging
 
-Use `obs_wrapper::log` rather than `println!` so output lands in the OBS
-log:
+`obs_rs::log::Logger` bridges the [`log`](https://crates.io/crates/log) crate to
+OBS's log, so records end up in the OBS log file instead of only on stdout.
+Install it once in `load`, then use the normal `log` macros:
 
 ```rust
-obs_wrapper::log::info!("audio level: {}", self.audio_level);
+// in Module::load
+let _ = obs_rs::log::Logger::new().init();
+
+log::info!("audio level: {}", self.audio_level);
 ```
+
+OBS only prints `debug` records in debug builds of OBS;
+`Logger::new().with_promote_debug(true)` forwards `debug`/`trace` as `info`.
 
 ## Building and installing a plugin
 
@@ -193,16 +205,21 @@ obs_wrapper::log::info!("audio level: {}", self.audio_level);
 cargo build --release
 ```
 
-Then copy the resulting shared library into OBS's plugins directory:
+Then copy the resulting library into a per-user or per-machine plugin directory,
+where `<module>` is the library's base name (`[lib] name`, without the `lib` prefix):
 
-| Platform | Library   | Install location                                    |
-| -------- | --------- | --------------------------------------------------- |
-| Linux    | `*.so`    | `/usr/lib/obs-plugins/`                             |
-| macOS    | `*.dylib` | `~/Library/Application Support/obs-studio/plugins/` |
-| Windows  | `*.dll`   | `%PROGRAMFILES%\obs-studio\obs-plugins\64bit\`      |
+| Platform / install | Install location                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------- |
+| Linux              | `~/.config/obs-studio/plugins/<module>/bin/64bit/lib<module>.so`                    |
+| Linux (Flatpak)    | `~/.var/app/com.obsproject.Studio/config/obs-studio/plugins/<module>/bin/64bit/lib<module>.so` |
+| Windows            | `%ProgramData%\obs-studio\plugins\<module>\bin\64bit\<module>.dll`                    |
+| macOS              | `~/Library/Application Support/obs-studio/plugins/<module>.plugin` (bundle)         |
 
-Plugin paths vary by OBS install method (Flatpak, Snap, portable, etc.) —
-check your install for the right location.
+Only the Windows layout has been tested with this fork so far (OBS 32.1.2 and 33.0.3);
+check the OBS log (`Loaded Modules:`) to confirm a plugin was picked up.
+The Flatpak build of OBS only loads plugins built against libraries compatible with its
+runtime (notably its Qt 6), so build inside a matching environment.
+For Windows, [`cross/windows`](cross/windows/README.md) builds the DLL on Linux.
 
 ## Development
 

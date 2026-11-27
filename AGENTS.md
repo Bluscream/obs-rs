@@ -2,20 +2,21 @@
 
 ## Guidelines
 
-- use `obs_wrapper::log` for logging, example: `obs_wrapper::log::info!("Audio level: {}", self.audio_level);`
+- Log through the `log` crate macros (`log::info!("Audio level: {}", self.audio_level);`) with
+  `obs_rs::log::Logger` installed in `Module::load`, so records reach the OBS log. Never `println!`.
 
 ## Reference
 
-Как образец используется проект на C, находится в директории references.
-Он не входит в git репозиторий и загружается отдельно.
+A C/C++ project is used as the reference implementation; it lives in a `references/` directory.
+It is not part of the git repository and is fetched separately.
 
-### Обзор технологических решений
+### Technology overview
 
-- для манипулированием аватара используется Live2D Cubism SDK.
+- The avatar is driven by the Live2D Cubism SDK.
 
 #### Live2D Cubism SDK
 
-Каждый кадр параметры в `Model.cpp` обновляются  в методе `model::Update`
+Every frame, the parameters in `Model.cpp` are updated in `model::Update`:
 
 1. Motion (Animation):
     SDK Class: `CubismMotionManager`

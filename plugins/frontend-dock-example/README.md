@@ -17,7 +17,10 @@ cargo build --release -p frontend-dock-example
 ```
 
 Copy `target/release/libfrontend_dock_example.so` to
-`~/.config/obs-studio/plugins/frontend-dock-example/bin/64bit/` and restart OBS.
+`~/.config/obs-studio/plugins/frontend_dock_example/bin/64bit/` (Flatpak OBS:
+`~/.var/app/com.obsproject.Studio/config/obs-studio/plugins/frontend_dock_example/bin/64bit/`)
+and restart OBS. The Linux install has not been tested yet; check the OBS log's
+`Loaded Modules:` list.
 
 For Windows, cross-compile from Linux with [`cross/windows`](../../cross/windows/README.md) and
 copy `target/windows-dist/frontend_dock_example` into `%ProgramData%\obs-studio\plugins\`.
