@@ -175,7 +175,7 @@ impl DisplayRef {
         // for different instance of generic functions
         // see https://users.rust-lang.org/t/generic-functions-and-their-pointer-uniquness/36989
         // clippy: #[deny(clippy::fn_address_comparisons)]
-        let callback: unsafe extern "C" fn(*mut std::ffi::c_void, u32, u32) = draw_callback::<S>;
+        let callback: DrawFn = draw_callback::<S>;
         unsafe {
             obs_display_add_draw_callback(
                 self.inner,
@@ -183,7 +183,7 @@ impl DisplayRef {
                 data.cast::<std::ffi::c_void>(),
             );
         }
-        DrawCallbackId::new(data, callback as *const _, self)
+        DrawCallbackId::new(data, callback, self)
     }
 
     /// Removes a previously-registered draw callback and returns the
@@ -205,6 +205,9 @@ impl DrawCallback for RenderMainTexture {
         unsafe { obs_render_main_texture() }
     }
 }
+
+/// The C signature of a display draw callback.
+type DrawFn = unsafe extern "C" fn(*mut std::ffi::c_void, u32, u32);
 
 /// A type that can be invoked as a [`DisplayRef`] draw callback.
 pub trait DrawCallback {
@@ -238,7 +241,7 @@ pub unsafe extern "C" fn draw_callback<S: DrawCallback>(
 /// the registration alive for the rest of the display's lifetime.
 pub struct DrawCallbackId<'a, S> {
     data: *mut S,
-    callback: *const std::ffi::c_void,
+    callback: DrawFn,
     display: *mut obs_display_t,
     _marker: std::marker::PhantomData<&'a S>,
 }
@@ -246,11 +249,7 @@ pub struct DrawCallbackId<'a, S> {
 impl<'a, S> DrawCallbackId<'a, S> {
     /// Constructs a new handle binding `data` and `callback` to
     /// `display`. Used internally by [`DisplayRef::add_draw_callback`].
-    pub(crate) fn new(
-        data: *mut S,
-        callback: *const std::ffi::c_void,
-        display: &'a DisplayRef,
-    ) -> Self {
+    pub(crate) fn new(data: *mut S, callback: DrawFn, display: &'a DisplayRef) -> Self {
         DrawCallbackId {
             data,
             callback,
@@ -272,10 +271,7 @@ impl<'a, S> DrawCallbackId<'a, S> {
         unsafe {
             obs_display_remove_draw_callback(
                 self.display,
-                Some(std::mem::transmute::<
-                    *const std::ffi::c_void,
-                    unsafe extern "C" fn(*mut std::ffi::c_void, u32, u32),
-                >(self.callback)),
+                Some(self.callback),
                 ptr.cast::<std::ffi::c_void>(),
             );
         }
@@ -300,10 +296,7 @@ impl<S> Drop for DrawCallbackId<'_, S> {
             // we don't check validity of the display here
             obs_display_remove_draw_callback(
                 self.display,
-                Some(std::mem::transmute::<
-                    *const std::ffi::c_void,
-                    unsafe extern "C" fn(*mut std::ffi::c_void, u32, u32),
-                >(self.callback)),
+                Some(self.callback),
                 self.data.cast::<std::ffi::c_void>(),
             );
             drop(Box::from_raw(self.data));
