@@ -114,7 +114,7 @@ macro_rules! impl_simple_fn_mut {
                 data: *mut ::std::os::raw::c_void,
                 $($($params_name:$params_ty),*)?
             ) $(-> $ret)? {
-                let wrapper = &mut *(data as *mut DataWrapper<D>);
+                let wrapper = &mut *data.cast::<DataWrapper<D>>();
                 D::$name(&mut wrapper.data $(,$($params_name),*)?)
             }
         }

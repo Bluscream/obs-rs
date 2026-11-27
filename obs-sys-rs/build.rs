@@ -1,3 +1,7 @@
+// A build script's `main` reports failure by panicking, so unwrap/expect are the
+// intended error path here.
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
 use std::env;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,6 +46,20 @@ struct ObsVersion {
     patch: u32,
 }
 
+/// The value of `#define <key> <n>` in obs-config.h.
+fn grab(contents: &str, key: &str) -> u32 {
+    for line in contents.lines() {
+        let line = line.trim();
+        if let Some(rest) = line.strip_prefix(&format!("#define {key} ")) {
+            return rest
+                .trim()
+                .parse()
+                .unwrap_or_else(|_| panic!("obs-sys-rs: failed to parse {key} from obs-config.h"));
+        }
+    }
+    panic!("obs-sys-rs: {key} not found in obs-config.h");
+}
+
 fn read_header_version(submodule: &Path) -> ObsVersion {
     let config_path = submodule.join("libobs/obs-config.h");
     let contents = fs::read_to_string(&config_path).unwrap_or_else(|_| {
@@ -52,18 +70,6 @@ fn read_header_version(submodule: &Path) -> ObsVersion {
             submodule.display()
         )
     });
-
-    fn grab(contents: &str, key: &str) -> u32 {
-        for line in contents.lines() {
-            let line = line.trim();
-            if let Some(rest) = line.strip_prefix(&format!("#define {key} ")) {
-                return rest.trim().parse().unwrap_or_else(|_| {
-                    panic!("obs-sys-rs: failed to parse {key} from obs-config.h")
-                });
-            }
-        }
-        panic!("obs-sys-rs: {key} not found in obs-config.h");
-    }
 
     ObsVersion {
         major: grab(&contents, "LIBOBS_API_MAJOR_VER"),
@@ -339,7 +345,7 @@ fn main() {
 
         Err(e) => {
             assert!(
-                !env::var("DONT_USE_GENERATED_BINDINGS").is_ok(),
+                env::var("DONT_USE_GENERATED_BINDINGS").is_err(),
                 "Failed to generate headers with bindgen: {e}"
             );
 

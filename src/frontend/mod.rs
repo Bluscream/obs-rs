@@ -836,7 +836,7 @@ pub fn add_dock_by_id(
     let id = CString::new(id)?;
     let title = CString::new(title)?;
     Ok(unsafe {
-        obs_sys_rs::obs_frontend_add_dock_by_id(id.as_ptr(), title.as_ptr(), widget.as_ptr())
+        obs_sys_rs::obs_frontend_add_dock_by_id(id.as_ptr(), title.as_ptr(), widget.into_raw())
     })
 }
 
@@ -864,7 +864,7 @@ pub fn remove_dock(id: &str) -> Result<(), std::ffi::NulError> {
 /// Returns a [`NulError`](std::ffi::NulError) if `id` contains an interior NUL byte.
 pub fn add_custom_qdock(id: &str, dock: OwnedQtPtr) -> Result<bool, std::ffi::NulError> {
     let id = CString::new(id)?;
-    Ok(unsafe { obs_sys_rs::obs_frontend_add_custom_qdock(id.as_ptr(), dock.as_ptr()) })
+    Ok(unsafe { obs_sys_rs::obs_frontend_add_custom_qdock(id.as_ptr(), dock.into_raw()) })
 }
 
 // ---------------------------------------------------------------------------

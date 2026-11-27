@@ -149,6 +149,7 @@ macro_rules! impl_output_builder {
     ($($f:ident => $t:ident)*) => ($(
         item! {
             impl<D: Outputable + [<$t>]> OutputInfoBuilder<D> {
+                #[must_use]
                 pub fn [<enable_$f>](mut self) -> Self {
                     self.info.[<$f>] = Some(ffi::[<$f>]::<D>);
                     self

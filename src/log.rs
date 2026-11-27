@@ -82,6 +82,10 @@ impl Log for Logger {
         self.max_level >= metadata.level()
     }
 
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "LOG_* levels are small positive constants"
+    )]
     fn log(&self, record: &Record) {
         if !self.enabled(record.metadata()) {
             return;

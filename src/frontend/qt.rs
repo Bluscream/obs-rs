@@ -107,6 +107,14 @@ impl OwnedQtPtr {
     /// Same guarantees as [`from_smart_ptr`](Self::from_smart_ptr) on
     /// `widget_ptr`. The wrapper does not run any destructor — if no Rust
     /// or C++ owner is left, the widget leaks.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `widget_ptr` is null.
+    #[allow(
+        clippy::expect_used,
+        reason = "a null pointer violates this function's safety contract"
+    )]
     pub unsafe fn from_raw(widget_ptr: *mut c_void) -> Self {
         Self {
             raw: NonNull::new(widget_ptr).expect("OwnedQtPtr: null pointer"),
@@ -164,7 +172,8 @@ impl OwnedQtPtr {
         })
     }
 
-    pub(crate) fn as_ptr(&self) -> *mut c_void {
+    /// Hands the pointer to OBS, which owns the widget from then on.
+    pub(crate) fn into_raw(self) -> *mut c_void {
         self.raw.as_ptr()
     }
 }

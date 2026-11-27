@@ -203,6 +203,7 @@ macro_rules! impl_service_builder {
     ($($f:ident => $t:ident)*) => ($(
         item! {
             impl<D: Serviceable + [<$t>]> ServiceInfoBuilder<D> {
+                #[must_use]
                 pub fn [<enable_$f>](mut self) -> Self {
                     self.info.[<$f>] = Some(ffi::[<$f>]::<D>);
                     self

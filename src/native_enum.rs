@@ -97,7 +97,7 @@ macro_rules! native_enum {
                     match value {
                         $([<$native_name _ $native>] => Ok(Self::$rust),)*
                         $($(#[cfg($cfg)] [<$native_name _ $cfg_native>] => Ok(Self::$cfg_rust),)*)*
-                        _ => Err($crate::native_enum::NativeParsingError::new(stringify!($name), value as i64))
+                        _ => Err($crate::native_enum::NativeParsingError::new(stringify!($name), <i64 as ::core::convert::From<_>>::from(value)))
                     }
                 }
             }

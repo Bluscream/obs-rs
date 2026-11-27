@@ -58,7 +58,7 @@ pub struct CreatableSourceContext<'a, D> {
 impl<'a, D> CreatableSourceContext<'a, D> {
     pub(crate) unsafe fn from_raw(settings: DataObj<'a>, global: &'a mut GlobalContext) -> Self {
         Self {
-            hotkey_callbacks: Default::default(),
+            hotkey_callbacks: Vec::default(),
             settings,
             global,
         }

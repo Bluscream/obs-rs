@@ -342,6 +342,10 @@ impl SourceRef {
     /// # Panics
     ///
     /// Panics if `name` contains an interior nul byte.
+    #[allow(
+        clippy::unwrap_used,
+        reason = "documented panic; a fallible signature is an API change, deferred"
+    )]
     pub fn set_name(&mut self, name: &str) {
         let cstr = CString::new(name).unwrap();
         unsafe {
@@ -419,6 +423,10 @@ impl SourceRef {
     ///
     /// Panics if libobs reports an unrecognized state value.
     #[must_use]
+    #[allow(
+        clippy::expect_used,
+        reason = "documented panic; a fallible signature is an API change, deferred"
+    )]
     pub fn media_state(&self) -> MediaState {
         let ret = unsafe { obs_source_media_get_state(self.inner) };
         MediaState::from_raw(ret).expect("Invalid media state value")
@@ -670,6 +678,7 @@ macro_rules! impl_source_builder {
     ($($f:ident => $t:ident)*) => ($(
         item! {
             impl<D: Sourceable + [<$t>]> SourceInfoBuilder<D> {
+                #[must_use]
                 pub fn [<enable_$f>](mut self) -> Self {
                     self.info.[<$f>] = Some(ffi::[<$f>]::<D>);
                     self

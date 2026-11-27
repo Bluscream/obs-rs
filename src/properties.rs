@@ -92,6 +92,11 @@ impl Default for Properties {
 impl Properties {
     /// Creates a new, empty property tree.
     #[must_use]
+    #[allow(
+        clippy::expect_used,
+        clippy::missing_panics_doc,
+        reason = "obs_properties_create: libobs allocations abort on out-of-memory, so this never returns null"
+    )]
     pub fn new() -> Self {
         unsafe {
             let ptr = obs_properties_create();
@@ -114,6 +119,14 @@ impl Properties {
     /// When `editable` is true the user can also type free-form values;
     /// otherwise the list is restricted to the items added via
     /// [`ListProp::push`] / [`ListProp::insert`].
+    ///
+    /// # Panics
+    ///
+    /// Panics if the tree already has a property called `name`.
+    #[allow(
+        clippy::expect_used,
+        reason = "libobs returns null for a duplicate property name; returning Option is an API change, deferred"
+    )]
     pub fn add_list<T: ListType>(
         &mut self,
         name: &CStr,
@@ -324,6 +337,7 @@ impl<T: Float> NumberProp<T> {
 
 impl<T: Num + Bounded + Copy> NumberProp<T> {
     /// Sets the increment between adjacent valid values.
+    #[must_use]
     pub fn with_step(mut self, step: T) -> Self {
         self.step = step;
         self
@@ -334,6 +348,7 @@ impl<T: Num + Bounded + Copy> NumberProp<T> {
     /// Excluded bounds are converted to inclusive bounds by adding or
     /// subtracting the current step, so the result depends on the step
     /// configured at the time of this call.
+    #[must_use]
     pub fn with_range<R: RangeBounds<T>>(mut self, range: R) -> Self {
         use std::ops::Bound::{Excluded, Included};
         self.min = match range.start_bound() {
@@ -351,6 +366,7 @@ impl<T: Num + Bounded + Copy> NumberProp<T> {
         self
     }
     /// Renders the property as a slider rather than a spin box.
+    #[must_use]
     pub fn with_slider(mut self) -> Self {
         self.slider = true;
         self
@@ -372,6 +388,10 @@ pub trait ObsProp {
 }
 
 impl<T: ToPrimitive> ObsProp for NumberProp<T> {
+    #[allow(
+        clippy::unwrap_used,
+        reason = "bounds that do not fit the C type panic; validating them in NumberProp is an API change, deferred"
+    )]
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr) {
         match self.typ {
             NumberType::Integer => {
@@ -503,12 +523,14 @@ impl PathProp {
 
     /// Sets the file-type filter for file pickers. Has no visible effect
     /// for directory pickers.
+    #[must_use]
     pub fn with_filter(mut self, f: impl Into<CString>) -> Self {
         self.filter = Some(f.into());
         self
     }
 
     /// Sets the directory the picker opens to by default.
+    #[must_use]
     pub fn with_default_path(mut self, d: impl Into<CString>) -> Self {
         self.default_path = Some(d.into());
         self
@@ -548,12 +570,14 @@ impl EditableListProp {
     }
 
     /// Sets the file-type filter, in OBS's native filter syntax.
+    #[must_use]
     pub fn with_filter(mut self, f: impl Into<CString>) -> Self {
         self.filter = Some(f.into());
         self
     }
 
     /// Sets the directory the picker opens to by default.
+    #[must_use]
     pub fn with_default_path(mut self, d: impl Into<CString>) -> Self {
         self.default_path = Some(d.into());
         self

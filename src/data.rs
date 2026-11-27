@@ -21,7 +21,8 @@ use obs_sys_rs::{
     size_t,
 };
 
-use crate::{string::cstring_from_ptr, wrapper::PtrWrapper};
+use crate::string::{cstring_from_ptr, cstring_strip_nuls};
+use crate::wrapper::PtrWrapper;
 
 /// The runtime type tag of a value stored in a [`DataObj`].
 ///
@@ -107,7 +108,7 @@ impl FromDataItem for Cow<'_, str> {
         Some(CStr::from_ptr(ptr).to_string_lossy())
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        let s = CString::new(val.as_ref()).unwrap();
+        let s = cstring_strip_nuls(val.as_ref());
         obs_data_set_default_string(obj, name.as_ptr(), s.as_ptr());
     }
 }
@@ -132,9 +133,23 @@ macro_rules! impl_get_int {
                 fn typ() -> DataType {
                     DataType::Int
                 }
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_possible_wrap,
+                    clippy::cast_sign_loss,
+                    clippy::cast_lossless,
+                    reason = "documented: integers are narrowed or widened like `as`"
+                )]
                 unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
                     Some(obs_data_item_get_int(item) as $t)
                 }
+                #[allow(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_possible_wrap,
+                    clippy::cast_sign_loss,
+                    clippy::cast_lossless,
+                    reason = "documented: integers are narrowed or widened like `as`"
+                )]
                 unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
                     obs_data_set_default_int(obj, name.as_ptr(), val as i64)
                 }
@@ -161,6 +176,10 @@ impl FromDataItem for f32 {
     fn typ() -> DataType {
         DataType::Double
     }
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the caller asked for f32; libobs stores doubles"
+    )]
     unsafe fn from_item_unchecked(item: *mut obs_data_item_t) -> Option<Self> {
         Some(obs_data_item_get_double(item) as f32)
     }
@@ -250,6 +269,11 @@ impl Default for DataObj<'_> {
 impl DataObj<'_> {
     /// Creates a new, empty data object.
     #[must_use]
+    #[allow(
+        clippy::expect_used,
+        clippy::missing_panics_doc,
+        reason = "obs_data_create: libobs allocations abort on out-of-memory, so this never returns null"
+    )]
     pub fn new() -> Self {
         unsafe {
             let raw = obs_data_create();
@@ -291,6 +315,10 @@ impl DataObj<'_> {
     /// Returns `None` if `name` is missing or its stored type does not
     /// match `T::typ()`. Integer types are implicitly narrowed or widened
     /// as the type system permits.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the assert checks a libobs reference-count invariant, not input"
+    )]
     pub fn get<T: FromDataItem>(&self, name: impl AsRef<CStr>) -> Option<T> {
         let name = name.as_ref();
         let mut item_ptr = unsafe { obs_data_item_byname(self.as_ptr().cast_mut(), name.as_ptr()) };

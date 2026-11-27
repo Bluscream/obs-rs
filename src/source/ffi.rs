@@ -74,7 +74,7 @@ macro_rules! impl_simple_fn_mut {
             pub unsafe extern "C" fn $name<D: $trait>(
                 data: *mut std::os::raw::c_void,
             ) $(-> $ret)? {
-                let wrapper = &mut *(data as *mut DataWrapper<D>);
+                let wrapper = &mut *data.cast::<DataWrapper<D>>();
                 D::$name(&mut wrapper.data)
             }
         }
@@ -287,7 +287,7 @@ macro_rules! impl_media_mut {
             pub unsafe extern "C" fn [<media_$name>]<D: $trait>(
                 data: *mut std::os::raw::c_void,
             ) $(-> $ret)? {
-                let wrapper = &mut *(data as *mut DataWrapper<D>);
+                let wrapper = &mut *data.cast::<DataWrapper<D>>();
                 D::$name(&mut wrapper.data)
             }
         }
@@ -354,19 +354,15 @@ pub unsafe extern "C" fn mouse_click<D: MouseClickSource>(
     click_count: u32,
 ) {
     let wrapper = &mut *data.cast::<DataWrapper<D>>();
-    let button = if let Ok(b) = super::MouseButton::try_from(type_ as obs_button_type) {
-        b
-    } else {
+    let Some(button) = obs_button_type::try_from(type_)
+        .ok()
+        .and_then(|raw| super::MouseButton::try_from(raw).ok())
+    else {
         log::warn!("obs sent unknown mouse button type {type_}; dropping click");
         return;
     };
-    D::mouse_click(
-        &mut wrapper.data,
-        *event,
-        button,
-        !mouse_up,
-        click_count as u8,
-    );
+    let click_count = u8::try_from(click_count).unwrap_or(u8::MAX);
+    D::mouse_click(&mut wrapper.data, *event, button, !mouse_up, click_count);
 }
 
 pub unsafe extern "C" fn mouse_move<D: MouseMoveSource>(

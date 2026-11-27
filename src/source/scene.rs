@@ -129,6 +129,11 @@ impl SceneRef {
 
     /// Returns the underlying [`SourceRef`] for this scene.
     #[must_use]
+    #[allow(
+        clippy::expect_used,
+        clippy::missing_panics_doc,
+        reason = "a scene always has its backing source; obs_scene_get_source cannot return null"
+    )]
     pub fn as_source(&self) -> SourceRef {
         let ptr = unsafe {
             // as doc said "The scene’s source. Does not increment the reference"
@@ -145,6 +150,11 @@ impl SceneRef {
     /// Panics if libobs refuses to add the source; see
     /// [`try_add_source`](Self::try_add_source).
     #[must_use]
+    #[allow(
+        clippy::expect_used,
+        clippy::needless_pass_by_value,
+        reason = "documented panic; a fallible signature is an API change, deferred (try_add_source is the fallible form)"
+    )]
     pub fn add_source(&self, source: SourceRef) -> SceneItemRef {
         self.try_add_source(&source).expect("obs_scene_add")
     }

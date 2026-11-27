@@ -23,9 +23,6 @@ unwrap_used = "warn"
 expect_used = "warn"
 undocumented_unsafe_blocks = "warn"
 
-[workspace.lints.rust]
-unsafe_op_in_unsafe_fn = "warn"
-
 [lints]
 workspace = true
 

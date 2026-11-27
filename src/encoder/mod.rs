@@ -489,6 +489,7 @@ macro_rules! impl_encoder_builder {
     ($($f:ident => $t:ident)*) => ($(
         item! {
             impl<D: Encodable + [<$t>]> EncoderInfoBuilder<D> {
+                #[must_use]
                 pub fn [<enable_$f>](mut self) -> Self {
                     self.info.[<$f>] = Some(ffi::[<$f>]::<D>);
                     self

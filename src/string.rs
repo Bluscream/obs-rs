@@ -27,7 +27,8 @@ pub unsafe fn cstring_from_ptr(ptr: *const c_char) -> Option<CString> {
 pub fn cstring_strip_nuls(bytes: impl Into<Vec<u8>>) -> CString {
     let mut bytes: Vec<u8> = bytes.into();
     bytes.retain(|&b| b != 0);
-    CString::new(bytes).expect("interior nuls were stripped")
+    // Cannot fail: every nul byte was just removed.
+    CString::new(bytes).unwrap_or_default()
 }
 
 /// Lossily converts a path into a [`CString`]. Non-UTF-8 sequences become

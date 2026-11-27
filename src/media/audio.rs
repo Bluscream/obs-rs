@@ -20,27 +20,16 @@ impl AudioDataContext {
         Self { pointer }
     }
 
-    /// Returns the number of audio frames in the buffer.
+    /// Returns the number of audio frames in the buffer (0 for a null pointer).
     #[must_use]
     pub fn frames(&self) -> usize {
-        unsafe {
-            self.pointer
-                .as_ref()
-                .expect("Audio pointer was null!")
-                .frames as usize
-        }
+        unsafe { self.pointer.as_ref() }.map_or(0, |data| data.frames as usize)
     }
 
-    /// Returns the number of channels in the buffer.
+    /// Returns the number of channels in the buffer (0 for a null pointer).
     #[must_use]
     pub fn channels(&self) -> usize {
-        unsafe {
-            self.pointer
-                .as_ref()
-                .expect("Audio pointer was null!")
-                .data
-                .len()
-        }
+        unsafe { self.pointer.as_ref() }.map_or(0, |data| data.data.len())
     }
 
     /// Returns a mutable `f32` slice over the named channel.
@@ -57,10 +46,10 @@ impl AudioDataContext {
 
             let frames = self.pointer.as_ref()?.frames;
 
-            Some(core::slice::from_raw_parts_mut(
-                data[channel].cast::<f32>(),
-                frames as usize,
-            ))
+            // libobs allocates float planes with its 16-byte-aligned allocator.
+            #[allow(clippy::cast_ptr_alignment)]
+            let plane = data[channel].cast::<f32>();
+            Some(core::slice::from_raw_parts_mut(plane, frames as usize))
         }
     }
 }

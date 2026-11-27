@@ -2,6 +2,9 @@
 //! Clippy has no file-length lint, so it lives here and runs with
 //! `cargo test --workspace`.
 
+// Test code: a failing unwrap is a failing test.
+#![allow(clippy::unwrap_used)]
+
 use std::fs;
 use std::path::{Path, PathBuf};
 

@@ -32,7 +32,7 @@ fn srgb_nonlinear_to_linear(c: f32) -> f32 {
     }
 }
 fn srgb_linear_to_nonlinear(c: f32) -> f32 {
-    if c <= 0.0031308 {
+    if c <= 0.003_130_8 {
         c * 12.92
     } else {
         1.055 * c.powf(1.0 / 2.4) - 0.055
@@ -83,6 +83,11 @@ impl Color {
     ///
     /// Mirrors libobs's `gs_float3_srgb_nonlinear_to_linear`.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "channels stay within 0.0..=255.0 and `as` saturates"
+    )]
     pub fn srgb_nonlinear_to_linear(self) -> Self {
         let r = srgb_nonlinear_to_linear(f32::from(self.r) / 255.0);
         let g = srgb_nonlinear_to_linear(f32::from(self.g) / 255.0);
@@ -97,6 +102,11 @@ impl Color {
 
     /// Converts the color from sRGB linear to sRGB nonlinear space.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "channels stay within 0.0..=255.0 and `as` saturates"
+    )]
     pub fn srgb_linear_to_nonlinear(self) -> Self {
         let r = srgb_linear_to_nonlinear(f32::from(self.r) / 255.0);
         let g = srgb_linear_to_nonlinear(f32::from(self.g) / 255.0);

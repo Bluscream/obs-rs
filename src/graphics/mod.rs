@@ -187,7 +187,8 @@ impl GraphicsEffectParam {
         let mut info = gs_effect_param_info::default();
         gs_effect_get_param_info(raw, &raw mut info);
 
-        let shader_type = ShaderParamType::from_raw(info.type_).unwrap();
+        // A type added by a newer libobs is reported as `Unknown`.
+        let shader_type = ShaderParamType::from_raw(info.type_).unwrap_or(ShaderParamType::Unknown);
         let name = CString::from(CStr::from_ptr(info.name))
             .into_string()
             .unwrap_or_else(|_| String::from("{unknown-param-name}"));
@@ -643,11 +644,11 @@ impl GraphicsTexture {
     ///
     /// Returns an RAII [`MappedTexture`] guard; dropping it unmaps the
     /// texture.
-    #[inline]
     ///
     /// # Errors
     ///
     /// Returns [`Error::ObsError`] if `gs_texture_map` fails.
+    #[inline]
     pub fn map(&mut self) -> Result<MappedTexture<'_>> {
         MappedTexture::new(self)
     }

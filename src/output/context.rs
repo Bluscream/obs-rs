@@ -277,11 +277,19 @@ impl OutputRef {
     }
 
     /// Equivalent to [`set_video_and_audio`](Self::set_video_and_audio).
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public API; taking references is a breaking change, deferred"
+    )]
     pub fn set_media(&mut self, video: VideoRef, audio: AudioRef) {
         self.set_video_and_audio(video, audio);
     }
 
     /// Binds the given video and audio outputs to this output.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public API; taking references is a breaking change, deferred"
+    )]
     pub fn set_video_and_audio(&mut self, video: VideoRef, audio: AudioRef) {
         unsafe { obs_output_set_media(self.inner, video.pointer, audio.pointer) }
     }
@@ -295,13 +303,13 @@ impl OutputRef {
     /// Returns the number of frames the output has dropped.
     #[must_use]
     pub fn frames_dropped(&self) -> u32 {
-        unsafe { obs_output_get_frames_dropped(self.inner) as u32 }
+        u32::try_from(unsafe { obs_output_get_frames_dropped(self.inner) }).unwrap_or(0)
     }
 
     /// Returns the number of frames the output has delivered.
     #[must_use]
     pub fn total_frames(&self) -> u32 {
-        unsafe { obs_output_get_total_frames(self.inner) as u32 }
+        u32::try_from(unsafe { obs_output_get_total_frames(self.inner) }).unwrap_or(0)
     }
 
     /// Binds a service to this output. Streaming outputs read the
