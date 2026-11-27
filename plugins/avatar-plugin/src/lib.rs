@@ -19,13 +19,22 @@ pub mod loader;
 
 use loader::{Avatar, AvatarLoader, ImageData};
 
+/// Logs the render state once, on the first frame.
+static FIRST_RENDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+/// Frame counter for the periodic render log.
+static FRAME_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
 /// Кэш текстур для предотвращения повторной загрузки
 struct TextureCache {
     /// Карта путь -> текстура OBS (raw pointer)
     textures: HashMap<PathBuf, *mut obs_sys_rs::gs_texture_t>,
 }
 
+// Whether sharing these raw gs_texture pointers across threads is sound has
+// not been verified; documenting (or removing) these impls is deferred.
+#[allow(clippy::undocumented_unsafe_blocks)]
 unsafe impl Send for TextureCache {}
+#[allow(clippy::undocumented_unsafe_blocks)]
 unsafe impl Sync for TextureCache {}
 
 impl TextureCache {
@@ -39,6 +48,9 @@ impl TextureCache {
     /// Должно вызываться только в графическом контексте (`video_render`)
     fn get_or_create(&mut self, image: &ImageData) -> Option<*mut obs_sys_rs::gs_texture_t> {
         if !self.textures.contains_key(&image.path) {
+            // SAFETY: callers are inside the graphics context (see above), and
+            // `data_ptr_ptr` points at `image.data`, which outlives the call;
+            // libobs copies the pixels into the new texture.
             unsafe {
                 let data_ptr = image.data.as_ptr();
                 let mut data_ptr_ptr = data_ptr;
@@ -63,6 +75,8 @@ impl TextureCache {
 
     /// Очистить кэш
     fn clear(&mut self) {
+        // SAFETY: every pointer in the map came from `gs_texture_create` and is
+        // destroyed exactly once, as `drain` removes it.
         unsafe {
             for (_, texture) in self.textures.drain() {
                 obs_sys_rs::gs_texture_destroy(texture);
@@ -223,7 +237,7 @@ impl Sourceable for AvatarSource {
         };
 
         if avatar.is_none() {
-            eprintln!("Failed to load avatar from: {avatar_path:?}");
+            eprintln!("Failed to load avatar from: {}", avatar_path.display());
         }
 
         Ok(Self {
@@ -337,7 +351,7 @@ impl UpdateSource for AvatarSource {
         if let Some(path) = settings.get::<Cow<'_, str>>(c"avatar_path") {
             let new_path = PathBuf::from(path.as_ref());
             if new_path != self.avatar_path {
-                self.avatar_path = new_path.clone();
+                self.avatar_path.clone_from(&new_path);
                 // Очищаем кэш текстур
                 self.texture_cache.clear();
 
@@ -351,7 +365,7 @@ impl UpdateSource for AvatarSource {
                 };
 
                 if self.avatar.is_none() {
-                    eprintln!("Failed to reload avatar from: {new_path:?}");
+                    eprintln!("Failed to reload avatar from: {}", new_path.display());
                 }
             }
         }
@@ -446,8 +460,6 @@ impl VideoRenderSource for AvatarSource {
         };
 
         // Отладочный вывод один раз
-        static FIRST_RENDER: std::sync::atomic::AtomicBool =
-            std::sync::atomic::AtomicBool::new(true);
         if FIRST_RENDER.load(std::sync::atomic::Ordering::Relaxed) {
             println!("\n=== AVATAR RENDERING ===");
             println!("Mode: {current_mode}");
@@ -471,15 +483,20 @@ impl VideoRenderSource for AvatarSource {
         let draw_sprite = |texture_cache: &mut TextureCache, image: &ImageData, x: f32, y: f32| {
             if let Some(tex_ptr) = texture_cache.get_or_create(image) {
                 // Unsafe блок изолирован и понятен что делает
+                // Sprite positions are small, in-frame pixel offsets.
+                #[allow(clippy::cast_possible_truncation)]
+                let (x, y) = (x as i32, y as i32);
+                // SAFETY: called from `video_render`, i.e. inside the graphics
+                // context, with a texture this cache created and still owns.
                 unsafe {
                     // ✅ ИСПОЛЬЗУЕМ obs_source_draw КАК В C++ ВЕРСИИ
                     // Это правильный способ для source (не filter)
                     obs_sys_rs::obs_source_draw(
-                        tex_ptr, x as i32, // x position
-                        y as i32, // y position
-                        0,        // cx (0 = use texture width)
-                        0,        // cy (0 = use texture height)
-                        false,    // flip vertically
+                        tex_ptr, x,     // x position
+                        y,     // y position
+                        0,     // cx (0 = use texture width)
+                        0,     // cy (0 = use texture height)
+                        false, // flip vertically
                     );
                 }
             }
@@ -567,9 +584,7 @@ impl VideoRenderSource for AvatarSource {
         }
 
         // Отладочный вывод (реже)
-        use std::sync::atomic::{AtomicUsize, Ordering};
-        static FRAME_COUNT: AtomicUsize = AtomicUsize::new(0);
-        let frame = FRAME_COUNT.fetch_add(1, Ordering::Relaxed);
+        let frame = FRAME_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if frame.is_multiple_of(300) {
             println!("✓ Rendered frame {frame}");
         }
@@ -584,9 +599,12 @@ impl KeyClickSource for AvatarSource {
 
         // Простой маппинг vkey -> string
         let key_str = match event.native_vkey {
-            48..=57 => format!("{}", (event.native_vkey - 48) as u8 as char), // 0-9
-            65..=90 => format!("{}", (event.native_vkey) as u8 as char).to_lowercase(), // a-z
-            112..=123 => format!("f{}", event.native_vkey - 111),             // f1-f12
+            // 0-9 and A-Z are their ASCII codes.
+            48..=57 | 65..=90 => char::from_u32(event.native_vkey).map_or_else(
+                || "unknown".to_string(),
+                |c| c.to_ascii_lowercase().to_string(),
+            ),
+            112..=123 => format!("f{}", event.native_vkey - 111), // f1-f12
             27 => "escape".to_string(),
             _ => "unknown".to_string(),
         };
@@ -601,8 +619,7 @@ impl KeyClickSource for AvatarSource {
                 "2" => Some("f2"),
                 "3" => Some("f3"),
                 "4" => Some("f4"),
-                "0" | "escape" => None, // Сброс лица
-                _ => None,
+                _ => None, // includes "0" / "escape": reset the face
             };
 
             if let Some(fid) = face_id {
@@ -649,14 +666,9 @@ impl MouseClickSource for AvatarSource {
 
         // TODO: Добавить логику реакции на клики мыши
         match button {
-            MouseButton::Left => {
-                // Например, показать указывающий жест
-                // self.point_gesture();
-            }
-            MouseButton::Right => {
-                // Другая реакция
-            }
-            _ => {}
+            // Left: например, показать указывающий жест (self.point_gesture());
+            // Right: другая реакция.
+            MouseButton::Left | MouseButton::Right | MouseButton::Middle => {}
         }
     }
 }

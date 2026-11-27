@@ -18,6 +18,8 @@ mod input_capture;
 
 use input_capture::{InputCapture, InputEvent};
 
+// Example binary: `expect` in `main` is the error path.
+#[allow(clippy::expect_used)]
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("=== Wayland Input Capture Test (Polling Mode) ===\n");
     println!("Starting keyboard capture...");

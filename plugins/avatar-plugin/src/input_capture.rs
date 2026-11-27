@@ -178,6 +178,8 @@ mod wayland {
                     Ok(device) => {
                         // Set NON-BLOCKING mode
                         let fd = device.as_raw_fd();
+                        // SAFETY: `fd` belongs to `device`, which is open for
+                        // the duration of both calls.
                         unsafe {
                             let flags = libc::fcntl(fd, libc::F_GETFL);
                             if flags >= 0 {
@@ -222,7 +224,6 @@ mod wayland {
                             }
                         }
                     }
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
                     Err(_e) => {}
                 }
             }

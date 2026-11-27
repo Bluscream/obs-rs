@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -37,12 +38,12 @@ pub struct FaceConfig {
 }
 
 impl FaceConfig {
-    pub fn load(path: &Path) -> Result<Self> {
     /// Loads `config.json` from the face directory `path`.
     ///
     /// # Errors
     ///
     /// Returns an error if `config.json` cannot be read or is not valid JSON for this type.
+    pub fn load(path: &Path) -> Result<Self> {
         let json_path = path.join("config.json");
         let content = fs::read_to_string(&json_path)?;
         Ok(serde_json::from_str(&content)?)
@@ -57,12 +58,12 @@ pub struct ModeListConfig {
 }
 
 impl ModeListConfig {
-    pub fn load(path: &Path) -> Result<Self> {
     /// Loads `config.json` from the mode directory `path`.
     ///
     /// # Errors
     ///
     /// Returns an error if `config.json` cannot be read or is not valid JSON for this type.
+    pub fn load(path: &Path) -> Result<Self> {
         let json_path = path.join("config.json");
         let content = fs::read_to_string(&json_path)?;
         Ok(serde_json::from_str(&content)?)
@@ -135,12 +136,12 @@ pub struct ModeConfig {
 }
 
 impl ModeConfig {
-    pub fn load(mode_path: &Path) -> Result<Self> {
     /// Loads `config.json` from `mode_path`.
     ///
     /// # Errors
     ///
     /// Returns an error if `config.json` cannot be read or is not valid JSON for this type.
+    pub fn load(mode_path: &Path) -> Result<Self> {
         let json_path = mode_path.join("config.json");
         let content = fs::read_to_string(&json_path)?;
         Ok(serde_json::from_str(&content)?)
@@ -157,12 +158,12 @@ pub struct ImageData {
 }
 
 impl ImageData {
-    pub fn load(path: &Path) -> Result<Self> {
     /// Loads the image at `path`.
     ///
     /// # Errors
     ///
     /// Returns [`LoadError::InvalidConfig`] if the image cannot be opened or decoded.
+    pub fn load(path: &Path) -> Result<Self> {
         use image::GenericImageView;
 
         let img = image::open(path)
@@ -214,12 +215,12 @@ pub struct LoadedMode {
 }
 
 impl LoadedMode {
-    pub fn load(mode_path: &Path, mode_name: &str) -> Result<Self> {
     /// Loads the mode in `mode_path` and its images.
     ///
     /// # Errors
     ///
     /// Returns an error if the mode's `config.json` or one of its images cannot be loaded.
+    pub fn load(mode_path: &Path, mode_name: &str) -> Result<Self> {
         let config = ModeConfig::load(mode_path)?;
 
         let mut loaded = LoadedMode {
@@ -304,18 +305,14 @@ impl LoadedMode {
             }
         } else {
             // Fallback to legacy format for backward compatibility
-            Self::load_legacy_keys(&mut loaded, mode_path, &config)?;
+            Self::load_legacy_keys(&mut loaded, mode_path, &config);
         }
 
         Ok(loaded)
     }
 
     // Legacy key loading for backward compatibility
-    fn load_legacy_keys(
-        loaded: &mut LoadedMode,
-        mode_path: &Path,
-        config: &ModeConfig,
-    ) -> Result<()> {
+    fn load_legacy_keys(loaded: &mut LoadedMode, mode_path: &Path, config: &ModeConfig) {
         // Load left hand (legacy)
         if let Some(path) = &config.left_hand_image_path
             && !path.is_empty()
@@ -361,8 +358,6 @@ impl LoadedMode {
                 }
             }
         }
-
-        Ok(())
     }
 
     // Get evdev keycode mapping for key names
@@ -502,15 +497,15 @@ pub struct Avatar {
     pub available_modes: Vec<String>,
     pub modes: HashMap<String, LoadedMode>,
 
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the config file cannot be read or parsed, or the avatar directory next to it cannot be loaded.
     pub settings: Option<AvatarSettings>,
 }
 
 impl Avatar {
     /// Load avatar from JSON config file (e.g., "avatar.json")
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the config file cannot be read or parsed, or the avatar directory next to it cannot be loaded.
     pub fn load_from_config(config_path: &Path) -> Result<Self> {
         // 1. Parse config file to get settings
         let content = fs::read_to_string(config_path)?;
@@ -531,15 +526,15 @@ impl Avatar {
         // 4. Attach settings and correct config path
         avatar.settings = Some(config_file.avatar.settings);
         avatar.config_path = config_path.to_path_buf();
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if `path` does not exist or one of the face/mode configs or images under it cannot be loaded.
 
         Ok(avatar)
     }
 
     /// Load avatar from directory (e.g., "`bongo_cat`")
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `path` does not exist or one of the face/mode configs or images under it cannot be loaded.
     pub fn load_from_file(path: &Path) -> Result<Self> {
         let canonical_config_path = path
             .canonicalize()
@@ -633,29 +628,23 @@ impl AvatarLoader {
     #[must_use]
     pub fn new() -> Self {
         Self {
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the avatar is not cached and cannot be loaded from `path`.
             cache: HashMap::new(),
         }
     }
 
     /// Load an avatar, using cache if available
-    pub fn load(&mut self, path: &Path) -> Result<&Avatar> {
-        let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
-
-        if !self.cache.contains_key(&canonical) {
-            let avatar = Avatar::load_from_file(path)?;
-            self.cache.insert(canonical.clone(), avatar);
-        }
-
-        Ok(self.cache.get(&canonical).unwrap())
-    }
     ///
     /// # Errors
     ///
-    /// Returns an error if the avatar cannot be loaded from `path`.
+    /// Returns an error if the avatar is not cached and cannot be loaded from `path`.
+    pub fn load(&mut self, path: &Path) -> Result<&Avatar> {
+        let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+
+        match self.cache.entry(canonical) {
+            Entry::Occupied(entry) => Ok(entry.into_mut()),
+            Entry::Vacant(entry) => Ok(entry.insert(Avatar::load_from_file(path)?)),
+        }
+    }
 
     /// Clear the cache
     pub fn clear_cache(&mut self) {
@@ -663,6 +652,10 @@ impl AvatarLoader {
     }
 
     /// Reload an avatar
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the avatar cannot be loaded from `path`.
     pub fn reload(&mut self, path: &Path) -> Result<&Avatar> {
         let canonical = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
 

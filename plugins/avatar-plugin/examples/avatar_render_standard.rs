@@ -1,3 +1,12 @@
+// Example binary. `#[macroquad::main]` drops attributes on `main`, so these are
+// file-level: `expect` in `main` is the error path, splitting the render loop
+// is deferred, and texture sizes / elapsed seconds fit the narrower types.
+#![allow(
+    clippy::expect_used,
+    clippy::too_many_lines,
+    clippy::cast_possible_truncation
+)]
+
 use avatarplugin::input_capture::{InputCapture, InputEvent};
 use avatarplugin::loader::{Avatar, ImageData};
 use macroquad::prelude::*;
@@ -155,7 +164,10 @@ async fn main() {
     let avatar = match Avatar::load_from_config(avatar_path) {
         Ok(av) => av,
         Err(e) => {
-            eprintln!("Failed to load avatar from {avatar_path:?}: {e:?}");
+            eprintln!(
+                "Failed to load avatar from {}: {e:?}",
+                avatar_path.display()
+            );
             return;
         }
     };
