@@ -1,5 +1,4 @@
 #![allow(non_upper_case_globals)]
-#![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 use crate::{native_enum, string::ptr_or_null, wrapper::PtrWrapper};
 use num_traits::{Bounded, Float, Num, PrimInt, ToPrimitive, one};
@@ -185,12 +184,15 @@ impl<T> PtrWrapper for ListProp<'_, T> {
 impl<T: ListType> ListProp<'_, T> {
     /// Appends an entry with display label `name` and underlying `value`.
     pub fn push(&mut self, name: &CStr, value: T) {
-        value.push_into(self.raw, name);
+        // SAFETY: `self.raw` is the live list property created by
+        // `Properties::add_list`, which the borrowed tree keeps alive.
+        unsafe { value.push_into(self.raw, name) };
     }
 
     /// Inserts an entry at `index`, shifting later entries down.
     pub fn insert(&mut self, index: usize, name: &CStr, value: T) {
-        value.insert_into(self.raw, name, index);
+        // SAFETY: as for `push`. The index is not checked yet.
+        unsafe { value.insert_into(self.raw, name, index) };
     }
 
     /// Removes the entry at `index`.
@@ -216,9 +218,18 @@ pub trait ListType {
     /// Returns the [`ComboFormat`] this implementation produces.
     fn format() -> ComboFormat;
     /// Appends `self` as an entry on the underlying property.
-    fn push_into(self, ptr: *mut obs_property_t, name: &CStr);
+    ///
+    /// # Safety
+    ///
+    /// `ptr` must be a live list property.
+    unsafe fn push_into(self, ptr: *mut obs_property_t, name: &CStr);
     /// Inserts `self` at `index` on the underlying property.
-    fn insert_into(self, ptr: *mut obs_property_t, name: &CStr, index: usize);
+    ///
+    /// # Safety
+    ///
+    /// `ptr` must be a live list property with at least `index` items:
+    /// libobs only `assert`s the bound, which release builds compile out.
+    unsafe fn insert_into(self, ptr: *mut obs_property_t, name: &CStr, index: usize);
 }
 
 impl ListType for CString {
@@ -226,13 +237,17 @@ impl ListType for CString {
         ComboFormat::String
     }
 
-    fn push_into(self, ptr: *mut obs_property_t, name: &CStr) {
+    unsafe fn push_into(self, ptr: *mut obs_property_t, name: &CStr) {
+        // SAFETY: the caller guarantees `ptr` is a live list property; the
+        // C strings outlive the call and libobs copies them.
         unsafe {
             obs_property_list_add_string(ptr, name.as_ptr(), self.as_ptr());
         }
     }
 
-    fn insert_into(self, ptr: *mut obs_property_t, name: &CStr, index: usize) {
+    unsafe fn insert_into(self, ptr: *mut obs_property_t, name: &CStr, index: usize) {
+        // SAFETY: the caller guarantees `ptr` is a live list property and
+        // `index` is in bounds; libobs copies the C strings.
         unsafe {
             obs_property_list_insert_string(ptr, index as size_t, name.as_ptr(), self.as_ptr());
         }
@@ -244,13 +259,17 @@ impl ListType for i64 {
         ComboFormat::Int
     }
 
-    fn push_into(self, ptr: *mut obs_property_t, name: &CStr) {
+    unsafe fn push_into(self, ptr: *mut obs_property_t, name: &CStr) {
+        // SAFETY: the caller guarantees `ptr` is a live list property; the
+        // C strings outlive the call and libobs copies them.
         unsafe {
             obs_property_list_add_int(ptr, name.as_ptr(), self);
         }
     }
 
-    fn insert_into(self, ptr: *mut obs_property_t, name: &CStr, index: usize) {
+    unsafe fn insert_into(self, ptr: *mut obs_property_t, name: &CStr, index: usize) {
+        // SAFETY: the caller guarantees `ptr` is a live list property and
+        // `index` is in bounds; libobs copies the C strings.
         unsafe {
             obs_property_list_insert_int(ptr, index as size_t, name.as_ptr(), self);
         }
@@ -262,13 +281,17 @@ impl ListType for f64 {
         ComboFormat::Float
     }
 
-    fn push_into(self, ptr: *mut obs_property_t, name: &CStr) {
+    unsafe fn push_into(self, ptr: *mut obs_property_t, name: &CStr) {
+        // SAFETY: the caller guarantees `ptr` is a live list property; the
+        // C strings outlive the call and libobs copies them.
         unsafe {
             obs_property_list_add_float(ptr, name.as_ptr(), self);
         }
     }
 
-    fn insert_into(self, ptr: *mut obs_property_t, name: &CStr, index: usize) {
+    unsafe fn insert_into(self, ptr: *mut obs_property_t, name: &CStr, index: usize) {
+        // SAFETY: the caller guarantees `ptr` is a live list property and
+        // `index` is in bounds; libobs copies the C strings.
         unsafe {
             obs_property_list_insert_float(ptr, index as size_t, name.as_ptr(), self);
         }
