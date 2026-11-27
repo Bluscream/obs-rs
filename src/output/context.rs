@@ -55,7 +55,8 @@ unsafe extern "C" fn enum_proc(params: *mut std::ffi::c_void, output: *mut obs_o
     let outputs = unsafe { &mut *params.cast::<Vec<OutputRef>>() };
     // libobs holds `outputs_mutex` while calling us, so `output` cannot be destroyed
     // before the reference is taken; one already being destroyed yields None.
-    outputs.extend(OutputRef::from_raw(output));
+    // SAFETY: see above; `output` is live for the duration of this call.
+    outputs.extend(unsafe { OutputRef::from_raw(output) });
     true
 }
 
@@ -195,7 +196,9 @@ impl OutputRef {
     /// none is set.
     #[must_use]
     pub fn video_encoder(&self) -> Option<EncoderRef> {
-        EncoderRef::from_raw(unsafe { obs_output_get_video_encoder(self.inner) })
+        // SAFETY: `self.inner` is live; libobs returns null or the bound encoder,
+        // which the output keeps alive while we take our own reference.
+        unsafe { EncoderRef::from_raw(obs_output_get_video_encoder(self.inner)) }
     }
 
     /// Binds `encoder` as this output's audio encoder for track `idx`.
@@ -212,7 +215,9 @@ impl OutputRef {
     /// or `None` if none is set.
     #[must_use]
     pub fn audio_encoder(&self, idx: usize) -> Option<EncoderRef> {
-        EncoderRef::from_raw(unsafe { obs_output_get_audio_encoder(self.inner, idx as _) })
+        // SAFETY: as for `video_encoder`; libobs returns null for an
+        // out-of-range `idx`.
+        unsafe { EncoderRef::from_raw(obs_output_get_audio_encoder(self.inner, idx as _)) }
     }
 
     /// Configures automatic reconnection after a network failure.
@@ -326,8 +331,9 @@ impl OutputRef {
     /// none has been set.
     #[must_use]
     pub fn service(&self) -> Option<ServiceRef> {
-        let ptr = unsafe { obs_output_get_service(self.inner) };
-        ServiceRef::from_raw(ptr)
+        // SAFETY: `self.inner` is live; libobs returns null or the bound service,
+        // which the output keeps alive while we take our own reference.
+        unsafe { ServiceRef::from_raw(obs_output_get_service(self.inner)) }
     }
 }
 

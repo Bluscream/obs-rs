@@ -175,7 +175,8 @@ unsafe extern "C" fn enum_proc(params: *mut std::ffi::c_void, service: *mut obs_
     let services = unsafe { &mut *params.cast::<Vec<ServiceRef>>() };
     // libobs holds `services_mutex` while calling us, so `service` cannot be destroyed
     // before the reference is taken; one already being destroyed yields None.
-    services.extend(ServiceRef::from_raw(service));
+    // SAFETY: see above; `service` is live for the duration of this call.
+    services.extend(unsafe { ServiceRef::from_raw(service) });
     true
 }
 

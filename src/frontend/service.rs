@@ -37,8 +37,9 @@ pub struct StreamTarget {
 /// the frontend has none (or is not running).
 #[must_use]
 pub fn streaming_service() -> Option<ServiceRef> {
-    // The frontend returns a borrowed pointer; `from_raw` takes our own ref.
-    ServiceRef::from_raw(unsafe { obs_frontend_get_streaming_service() })
+    // SAFETY: the frontend returns null or its live (borrowed) service, which
+    // stays alive on this UI thread while `from_raw` takes our own reference.
+    unsafe { ServiceRef::from_raw(obs_frontend_get_streaming_service()) }
 }
 
 /// Replaces the active streaming service.

@@ -100,8 +100,9 @@ impl SceneRef {
     /// scene. Groups are not scenes here; use [`SceneItemRef::group_scene`].
     #[must_use]
     pub fn from_source(source: &SourceRef) -> Option<Self> {
-        // obs_scene_from_source does not take a reference; from_raw does.
-        Self::from_raw(unsafe { obs_scene_from_source(source.as_ptr()) })
+        // SAFETY: `source` is live, so the scene it backs (or null) is live too;
+        // obs_scene_from_source does not take a reference, from_raw does.
+        unsafe { Self::from_raw(obs_scene_from_source(source.as_ptr())) }
     }
 
     /// Invokes `callback` for each scene source in the main canvas,
@@ -140,7 +141,8 @@ impl SceneRef {
             // we should manually add_ref for it
             obs_scene_get_source(self.inner)
         };
-        SourceRef::from_raw(ptr).expect("obs_scene_get_source")
+        // SAFETY: `ptr` is the live source backing this live scene.
+        unsafe { SourceRef::from_raw(ptr) }.expect("obs_scene_get_source")
     }
 
     /// Adds `source` to the scene, returning the new scene item, or `None`
@@ -149,7 +151,9 @@ impl SceneRef {
     pub fn add_source(&self, source: &SourceRef) -> Option<SceneItemRef> {
         // Docs: "A new scene item for a source within a scene. Does not
         // increment the reference"; from_raw takes one.
-        SceneItemRef::from_raw(unsafe { obs_scene_add(self.inner, source.as_ptr_mut()) })
+        // SAFETY: both pointers are live; obs_scene_add returns null or the new
+        // item, which the scene keeps alive while we take our own reference.
+        unsafe { SceneItemRef::from_raw(obs_scene_add(self.inner, source.as_ptr_mut())) }
     }
 
     /// Invokes `callback` for each item in this scene, bottom to top, until
@@ -306,7 +310,8 @@ impl SceneItemRef {
     /// source is already being destroyed.
     #[must_use]
     pub fn source(&self) -> Option<SourceRef> {
-        SourceRef::from_raw(unsafe { obs_sceneitem_get_source(self.inner) })
+        // SAFETY: the live item holds a reference to its source.
+        unsafe { SourceRef::from_raw(obs_sceneitem_get_source(self.inner)) }
     }
 
     /// Returns whether the item is locked against user edits in OBS.
@@ -325,7 +330,8 @@ impl SceneItemRef {
     /// item is not a group.
     #[must_use]
     pub fn group_scene(&self) -> Option<SceneRef> {
-        SceneRef::from_raw(unsafe { obs_sceneitem_group_get_scene(self.inner) })
+        // SAFETY: a live group item keeps its scene alive; null otherwise.
+        unsafe { SceneRef::from_raw(obs_sceneitem_group_get_scene(self.inner)) }
     }
 
     /// Returns the item's full transform (`obs_sceneitem_get_info2`).

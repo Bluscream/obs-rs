@@ -62,10 +62,16 @@ pub trait PtrWrapper: Sized {
 
     /// Wraps `raw`, taking a fresh reference.
     ///
-    /// Returns `None` if `raw` is null. The returned wrapper owns its
-    /// reference and will release it on drop.
-    #[allow(clippy::not_unsafe_ptr_arg_deref)]
-    fn from_raw(raw: *mut Self::Pointer) -> Option<Self> {
+    /// Returns `None` if `raw` is null (or libobs refuses the reference
+    /// because the object is already being destroyed). The returned
+    /// wrapper owns its reference and will release it on drop.
+    ///
+    /// # Safety
+    ///
+    /// `raw` must be null or point to a live libobs object of this type.
+    unsafe fn from_raw(raw: *mut Self::Pointer) -> Option<Self> {
+        // SAFETY: the caller guarantees `raw` is null or live; `get_ref` takes
+        // the reference that `from_raw_unchecked` hands to the wrapper.
         unsafe { Self::from_raw_unchecked(Self::get_ref(raw)) }
     }
 
@@ -184,7 +190,9 @@ macro_rules! impl_ptr_wrapper {
     (@__impl.trait.clone $ref:ty, $ptr:ty) => {
         impl Clone for $ref {
             fn clone(&self) -> Self {
-                Self::from_raw(unsafe { self.as_ptr_mut() }).expect("clone")
+                // SAFETY: `self` owns a reference, so the object is live and
+                // libobs hands out another one.
+                unsafe { Self::from_raw(self.as_ptr_mut()) }.expect("clone")
             }
         }
     };
