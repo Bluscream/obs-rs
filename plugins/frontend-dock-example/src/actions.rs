@@ -188,8 +188,8 @@ fn preview_and_transition() -> String {
     frontend::set_current_preview_scene(&scene);
     // Move the T-bar halfway, release it (OBS finishes or cancels the
     // transition), then trigger a regular one.
-    frontend::set_tbar_position(512);
-    frontend::release_tbar();
+    let moved = frontend::set_tbar_position(512) && frontend::release_tbar();
+    log::info!("{LOG_PREFIX} T-bar moved and released: {moved}");
     frontend::preview_program_trigger_transition();
     format!("Previewed {:?} and transitioned.", scene.name())
 }
