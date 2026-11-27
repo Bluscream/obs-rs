@@ -93,7 +93,7 @@ use obs_sys_rs::{
     obs_frontend_streaming_stop, obs_frontend_take_screenshot, obs_frontend_take_source_screenshot,
     obs_frontend_virtualcam_active,
 };
-#[cfg(any(feature = "obs-31", feature = "obs-32"))]
+#[cfg(any(feature = "obs-31", feature = "obs-32", feature = "obs-33"))]
 use obs_sys_rs::{obs_frontend_get_app_config, obs_frontend_get_user_config};
 
 use crate::source::SourceRef;
@@ -105,11 +105,11 @@ mod lists;
 mod qt;
 mod service;
 
-#[cfg(feature = "obs-32")]
+#[cfg(any(feature = "obs-32", feature = "obs-33"))]
 mod canvas;
 
 pub use callbacks::*;
-#[cfg(feature = "obs-32")]
+#[cfg(any(feature = "obs-32", feature = "obs-33"))]
 pub use canvas::*;
 pub use event::*;
 pub use lists::*;
@@ -513,7 +513,7 @@ pub unsafe fn profile_config() -> ConfigHandle {
 ///
 /// Same as [`profile_config`].
 #[cfg_attr(
-    any(feature = "obs-31", feature = "obs-32"),
+    any(feature = "obs-31", feature = "obs-32", feature = "obs-33"),
     deprecated(note = "Use app_config or user_config (OBS 31+)")
 )]
 pub unsafe fn global_config() -> ConfigHandle {
@@ -525,7 +525,7 @@ pub unsafe fn global_config() -> ConfigHandle {
 /// # Safety
 ///
 /// Same as [`profile_config`].
-#[cfg(any(feature = "obs-31", feature = "obs-32"))]
+#[cfg(any(feature = "obs-31", feature = "obs-32", feature = "obs-33"))]
 pub unsafe fn app_config() -> ConfigHandle {
     unsafe { obs_frontend_get_app_config() }
 }
@@ -535,7 +535,7 @@ pub unsafe fn app_config() -> ConfigHandle {
 /// # Safety
 ///
 /// Same as [`profile_config`].
-#[cfg(any(feature = "obs-31", feature = "obs-32"))]
+#[cfg(any(feature = "obs-31", feature = "obs-32", feature = "obs-33"))]
 pub unsafe fn user_config() -> ConfigHandle {
     unsafe { obs_frontend_get_user_config() }
 }

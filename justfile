@@ -24,9 +24,13 @@ build-v30 *ARGS:
 build-v31 *ARGS:
   cargo build --workspace --no-default-features --features obs-31 {{ARGS}}
 
-[doc("build the workspace against OBS v32 (default; works in the default shell)")]
+[doc("build the workspace against OBS v32")]
 build-v32 *ARGS:
   cargo build --workspace --no-default-features --features obs-32 {{ARGS}}
+
+[doc("build the workspace against OBS v33 (default)")]
+build-v33 *ARGS:
+  cargo build --workspace --no-default-features --features obs-33 {{ARGS}}
 
 @obs-test:
   env OBS_PLUGINS_PATH=$(pwd)/target/release \

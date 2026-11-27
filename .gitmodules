@@ -7,3 +7,6 @@
 [submodule "obs-sys-rs/obs-v30"]
 	path = obs-sys-rs/obs-v30
 	url = https://github.com/obsproject/obs-studio.git
+[submodule "obs-sys-rs/obs-v33"]
+	path = obs-sys-rs/obs-v33
+	url = https://github.com/obsproject/obs-studio.git

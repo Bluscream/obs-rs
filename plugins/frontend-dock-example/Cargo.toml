@@ -13,11 +13,12 @@ log = "0.4"
 qtrs = "0.5.9"
 
 [features]
-default = ["obs-32"]
+default = ["obs-33"]
 # Pass-through OBS major-version selectors, matching the other plugins.
 obs-30 = ["obs-rs/obs-30"]
 obs-31 = ["obs-rs/obs-31"]
 obs-32 = ["obs-rs/obs-32"]
+obs-33 = ["obs-rs/obs-33"]
 
 [lib]
 name = "frontend_dock_example"

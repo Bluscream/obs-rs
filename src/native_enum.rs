@@ -40,10 +40,30 @@ impl std::error::Error for NativeParsingError {}
 /// * `From<Self>` and `TryFrom<i32>` impls for use with the standard
 ///   conversion traits.
 ///
+/// Variants that only exist in some libobs versions go in trailing
+/// `#[cfg(...)] { ... }` groups after the main body; the `cfg` is applied to
+/// the variants and to their arms in `as_raw` / `from_raw`, so the native
+/// constants are only referenced when the bindings have them:
+///
+/// ```ignore
+/// native_enum!(Event, obs_frontend_event {
+///     Exit => OBS_FRONTEND_EVENT_EXIT,
+/// } #[cfg(feature = "obs-33")] {
+///     ReplayBufferSaving => OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVING,
+/// });
+/// ```
+///
 /// Used internally; plugin code typically only sees the resulting enum.
 #[macro_export]
 macro_rules! native_enum {
-    ($(#[$($attrs_enum:tt)*])* $name:ident,$native_name:ident { $($(#[$($attrss:tt)*])* $rust:ident => $native:ident,)* }) => {
+    (
+        $(#[$($attrs_enum:tt)*])* $name:ident,$native_name:ident {
+            $($(#[$($attrss:tt)*])* $rust:ident => $native:ident,)*
+        }
+        $(#[cfg($cfg:meta)] {
+            $($(#[$($cfg_attrss:tt)*])* $cfg_rust:ident => $cfg_native:ident,)*
+        })*
+    ) => {
         paste::item! {
             $(#[$($attrs_enum)*])*
             #[derive(Debug, Clone, Copy, Eq, PartialEq)]
@@ -52,19 +72,26 @@ macro_rules! native_enum {
                     $(#[$($attrss)*])*
                     $rust,
                 )*
+                $($(
+                    #[cfg($cfg)]
+                    $(#[$($cfg_attrss)*])*
+                    $cfg_rust,
+                )*)*
             }
 
             impl $name {
                 pub fn as_raw(&self) -> $native_name {
                     match self {
                         $(Self::$rust => [<$native_name _ $native>],)*
+                        $($(#[cfg($cfg)] Self::$cfg_rust => [<$native_name _ $cfg_native>],)*)*
                     }
                 }
 
                 #[allow(non_upper_case_globals)]
                 pub fn from_raw(value: $native_name) -> Result<Self, $crate::native_enum::NativeParsingError> {
                     match value {
-                        $([<$native_name _ $native>] => Ok(Self::$rust)),*,
+                        $([<$native_name _ $native>] => Ok(Self::$rust),)*
+                        $($(#[cfg($cfg)] [<$native_name _ $cfg_native>] => Ok(Self::$cfg_rust),)*)*
                         _ => Err($crate::native_enum::NativeParsingError::new(stringify!($name), value as i64))
                     }
                 }

@@ -8,7 +8,7 @@ mod build_win;
 #[cfg(target_os = "macos")]
 mod build_mac;
 
-const SUPPORTED_MAJORS: &[u32] = &[30, 31, 32];
+const SUPPORTED_MAJORS: &[u32] = &[30, 31, 32, 33];
 
 fn selected_obs_major() -> u32 {
     let enabled: Vec<u32> = SUPPORTED_MAJORS
@@ -209,7 +209,7 @@ fn main() {
         "cargo:rustc-cfg=obs_version=\"{}.{}.{}\"",
         header_version.major, header_version.minor, header_version.patch
     );
-    println!("cargo:rustc-check-cfg=cfg(obs_major, values(\"30\", \"31\", \"32\"))");
+    println!("cargo:rustc-check-cfg=cfg(obs_major, values(\"30\", \"31\", \"32\", \"33\"))");
     println!("cargo:rustc-check-cfg=cfg(obs_version, values(any()))");
     println!("cargo:rustc-env=OBS_TARGET_MAJOR={major}");
     println!(

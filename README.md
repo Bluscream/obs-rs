@@ -11,7 +11,7 @@ plugins built on top of it.
 
 ## Compatibility
 
-This crate supports the OBS Studio v30, v31, and v32 release lines. A single
+This crate supports the OBS Studio v30, v31, v32, and v33 release lines. A single
 crate version targets a _range_ of supported OBS versions; you pick which one
 to build against via a Cargo feature on `obs-rs` (and, on NixOS, the
 matching dev shell).
@@ -20,9 +20,10 @@ matching dev shell).
 | -------- | ------------ | --------------- | ------------------ | --------------------------- |
 | 0.5.x    | 0.4.x        | v30 (≥ 30.2.3)  | `obs-30`           | `nix develop .#obs-v30`     |
 | 0.5.x    | 0.4.x        | v31 (≥ 31.0.3)  | `obs-31`           | `nix develop .#obs-v31`     |
-| 0.5.x    | 0.4.x        | v32 (≥ 32.1.0)  | `obs-32` (default) | `nix develop` (= `obs-v32`) |
+| 0.5.x    | 0.4.x        | v32 (≥ 32.1.0)  | `obs-32`           | `nix develop` (= `obs-v32`) |
+| 0.5.x    | 0.4.x        | v33 (≥ 33.0.3)  | `obs-33` (default) | none yet (see below)        |
 
-The default feature is `obs-32` — the latest stable OBS major. To build against
+The default feature is `obs-33` — the latest stable OBS major. To build against
 an older major, set `default-features = false` and pick exactly one `obs-XX`
 feature in your plugin's `Cargo.toml`:
 
@@ -225,22 +226,26 @@ against. Each major has its own pinned submodule:
 git submodule update --init obs-sys-rs/obs-v30          # only v30
 git submodule update --init obs-sys-rs/obs-v31          # only v31
 git submodule update --init obs-sys-rs/obs-v32          # only v32
-git submodule update --init --recursive              # all three
+git submodule update --init obs-sys-rs/obs-v33          # only v33
+git submodule update --init --recursive              # all four
 ```
 
 To bump a major's pin to a newer release in the same line:
 
 ```sh
-git -C obs-sys-rs/obs-v32 fetch --tags
-git -C obs-sys-rs/obs-v32 checkout <tag>                 # e.g. 32.1.3
-git add obs-sys-rs/obs-v32 && git commit
+git -C obs-sys-rs/obs-v33 fetch --tags
+git -C obs-sys-rs/obs-v33 checkout <tag>                 # e.g. 33.0.4
+git add obs-sys-rs/obs-v33 && git commit
 ```
 
-If the submodule for the _default_ major (`obs-v32`) isn't checked out,
+If the submodule for the _default_ major (`obs-v33`) isn't checked out,
 `obs-sys-rs`'s `build.rs` falls back to its pre-generated bindings — fine for
 casual builds, but the compatibility table above only applies to the pinned
-submodule revision. Non-default majors (`obs-30`, `obs-31`) require their
+submodule revision. Non-default majors (`obs-30`, `obs-31`, `obs-32`) require their
 submodule to be initialized; there is no fallback for them.
+
+The Nix dev shells still stop at v32: `nix develop` links OBS 32, so build with
+`--no-default-features --features obs-32` there until the flake gains an `obs-v33` shell.
 
 ## License
 

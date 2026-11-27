@@ -15,7 +15,7 @@ Windows side:
 ## Matching the target OBS
 
 Use the Qt version that OBS ships (the file version of `Qt6Core.dll` in
-`C:\Program Files\obs-studio\bin\64bit`); OBS 32.1.2 ships Qt 6.8.3, the default here. A plugin
+`C:\Program Files\obs-studio\bin\64bit`); OBS 33.0.3 ships Qt 6.11.1, the default here (OBS 32.1.2 ships Qt 6.8.3). A plugin
 built against an older Qt 6 minor than the one OBS runs works; a newer one may not.
 
 ## Build
@@ -28,8 +28,10 @@ docker run --rm -v "$PWD":/src -w /src \
   obsrs-xwin bash cross/windows/build.sh
 ```
 
-The `obs-sys-rs/obs-v32` submodule must be checked out. `PLUGIN` selects the package
-(default `frontend-dock-example`), `QT_VERSION` the Qt release.
+The `obs-sys-rs/obs-v33` submodule must be checked out. `PLUGIN` selects the package
+(default `frontend-dock-example`), `QT_VERSION` the Qt release. For an OBS 32 target, pass
+`--no-default-features --features obs-32` as arguments to `build.sh` and set
+`OBS_LIBRARY_MAJOR_VER=32`.
 
 The result is `target/windows-dist/<module>/`, laid out for OBS's per-machine plugin directory:
 

@@ -72,8 +72,9 @@ use obs_sys_rs::{
     obs_frontend_event_OBS_FRONTEND_EVENT_VIRTUALCAM_STOPPED, obs_frontend_remove_event_callback,
 };
 
-#[cfg(feature = "obs-32")]
-#[allow(unused_imports)]
+#[cfg(feature = "obs-33")]
+use obs_sys_rs::obs_frontend_event_OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVING;
+#[cfg(any(feature = "obs-32", feature = "obs-33"))]
 use obs_sys_rs::{
     obs_frontend_event_OBS_FRONTEND_EVENT_CANVAS_ADDED,
     obs_frontend_event_OBS_FRONTEND_EVENT_CANVAS_REMOVED,
@@ -84,9 +85,11 @@ use crate::native_enum;
 native_enum!(
     /// High-level UI / engine events emitted by OBS Studio.
     ///
-    /// New variants are added across OBS major versions; this enum
-    /// reflects the v32 set. When built against an older OBS the unknown
-    /// values are surfaced via [`from_raw`'s error path][Self::from_raw].
+    /// New variants are added across OBS major versions; the variants
+    /// that exist depend on the selected `obs-XX` feature. Values the
+    /// selected version does not know are surfaced via
+    /// [`from_raw`'s error path][Self::from_raw].
+    #[non_exhaustive]
     Event, obs_frontend_event {
         StreamingStarting => OBS_FRONTEND_EVENT_STREAMING_STARTING,
         StreamingStarted => OBS_FRONTEND_EVENT_STREAMING_STARTED,
@@ -129,19 +132,15 @@ native_enum!(
         SceneCollectionRenamed => OBS_FRONTEND_EVENT_SCENE_COLLECTION_RENAMED,
         ThemeChanged => OBS_FRONTEND_EVENT_THEME_CHANGED,
         ScreenshotTaken => OBS_FRONTEND_EVENT_SCREENSHOT_TAKEN,
-    }
-);
-
-#[cfg(feature = "obs-32")]
-crate::native_enum!(
-    /// Canvas-lifecycle events. Only emitted by OBS 32+.
-    ///
-    /// Folded into the main [`Event`] enum at runtime — these constants
-    /// just exist so the underlying `obs_frontend_event` numbering stays
-    /// in sync. Most callers should match on [`Event`].
-    CanvasEvent, obs_frontend_event {
+    } #[cfg(any(feature = "obs-32", feature = "obs-33"))] {
+        /// A canvas was added. **OBS 32+ only.**
         CanvasAdded => OBS_FRONTEND_EVENT_CANVAS_ADDED,
+        /// A canvas was removed. **OBS 32+ only.**
         CanvasRemoved => OBS_FRONTEND_EVENT_CANVAS_REMOVED,
+    } #[cfg(feature = "obs-33")] {
+        /// A replay buffer save was requested and is being written.
+        /// **OBS 33+ only.**
+        ReplayBufferSaving => OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVING,
     }
 );
 
@@ -236,6 +235,32 @@ mod tests {
             assert_eq!(Event::from_raw(raw).ok(), Some(event));
             assert_eq!(event.as_raw(), raw);
         }
+    }
+
+    #[cfg(any(feature = "obs-32", feature = "obs-33"))]
+    #[test]
+    fn canvas_events_are_part_of_event() {
+        for (raw, event) in [
+            (
+                obs_frontend_event_OBS_FRONTEND_EVENT_CANVAS_ADDED,
+                Event::CanvasAdded,
+            ),
+            (
+                obs_frontend_event_OBS_FRONTEND_EVENT_CANVAS_REMOVED,
+                Event::CanvasRemoved,
+            ),
+        ] {
+            assert_eq!(Event::from_raw(raw).ok(), Some(event));
+            assert_eq!(event.as_raw(), raw);
+        }
+    }
+
+    #[cfg(feature = "obs-33")]
+    #[test]
+    fn replay_buffer_saving_round_trips() {
+        let raw = obs_frontend_event_OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVING;
+        assert_eq!(Event::from_raw(raw).ok(), Some(Event::ReplayBufferSaving));
+        assert_eq!(Event::ReplayBufferSaving.as_raw(), raw);
     }
 
     #[test]

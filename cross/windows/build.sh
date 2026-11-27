@@ -4,22 +4,24 @@
 #
 #   OBS_DLL_DIR  directory holding obs.dll and obs-frontend-api.dll copied from the target OBS
 #                install (bin\64bit); import libraries are generated from their export tables.
-#   QT_VERSION   Qt version the target OBS ships (Qt6Core.dll's file version), default 6.8.3.
+#   QT_VERSION   Qt version the target OBS ships (Qt6Core.dll's file version), default 6.11.1.
 #   QT_ROOT      aqtinstall output directory (cached between runs), default /cache/qt.
 #   XWIN_CACHE_DIR  cargo-xwin's MSVC CRT / Windows SDK cache, default /cache/xwin.
 #   PLUGIN       workspace package to build, default frontend-dock-example.
+#
+# Extra arguments are passed to cargo (e.g. `--no-default-features --features obs-32`).
 #
 # Output: target/windows-dist/<module>/bin/64bit/<module>.dll plus any Qt DLL it imports that
 # OBS does not ship. Copy <module>/ into %ProgramData%\obs-studio\plugins\.
 set -euo pipefail
 
 : "${OBS_DLL_DIR:?OBS_DLL_DIR must point at a directory with obs.dll and obs-frontend-api.dll}"
-export QT_VERSION=${QT_VERSION:-6.8.3}
+export QT_VERSION=${QT_VERSION:-6.11.1}
 QT_ROOT=${QT_ROOT:-/cache/qt}
 export XWIN_CACHE_DIR=${XWIN_CACHE_DIR:-/cache/xwin}
 PLUGIN=${PLUGIN:-frontend-dock-example}
 TARGET=x86_64-pc-windows-msvc
-# Qt DLLs present in OBS 32's bin\64bit; anything else the plugin imports has to ship with it.
+# Qt DLLs present in OBS 33's bin\64bit; anything else the plugin imports has to ship with it.
 OBS_QT_DLLS=" Qt6Core.dll Qt6Gui.dll Qt6Network.dll Qt6Svg.dll Qt6Widgets.dll Qt6Xml.dll "
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 
@@ -48,9 +50,9 @@ export PATH="$shim_dir:$PATH"
 
 # obs-sys-rs: no libobs on the build host to probe, and fail loudly instead of falling back to
 # the committed Linux bindings (Windows has 32-bit `long` and differently-typed enums).
-export OBS_LIBRARY_MAJOR_VER=32 DONT_USE_GENERATED_BINDINGS=true
+export OBS_LIBRARY_MAJOR_VER=${OBS_LIBRARY_MAJOR_VER:-33} DONT_USE_GENERATED_BINDINGS=true
 export RUSTFLAGS="${RUSTFLAGS:-} -L native=$PWD/$implib_dir"
-cargo xwin build --release --target "$TARGET" -p "$PLUGIN"
+cargo xwin build --release --target "$TARGET" -p "$PLUGIN" "$@"
 
 module=${PLUGIN//-/_}
 dist="target/windows-dist/$module/bin/64bit"

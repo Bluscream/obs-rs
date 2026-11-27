@@ -155,7 +155,7 @@ pub const __USE_ISOC99: u32 = 1;
 pub const __USE_ISOC95: u32 = 1;
 pub const __USE_POSIX_IMPLICITLY: u32 = 1;
 pub const _POSIX_SOURCE: u32 = 1;
-pub const _POSIX_C_SOURCE: u32 = 200809;
+pub const _POSIX_C_SOURCE: u32 = 202405;
 pub const __USE_POSIX: u32 = 1;
 pub const __USE_POSIX2: u32 = 1;
 pub const __USE_POSIX199309: u32 = 1;
@@ -163,6 +163,7 @@ pub const __USE_POSIX199506: u32 = 1;
 pub const __USE_XOPEN2K: u32 = 1;
 pub const __USE_XOPEN2K8: u32 = 1;
 pub const _ATFILE_SOURCE: u32 = 1;
+pub const __USE_XOPEN2K24: u32 = 1;
 pub const __WORDSIZE: u32 = 64;
 pub const __WORDSIZE_TIME64_COMPAT32: u32 = 1;
 pub const __SYSCALL_WORDSIZE: u32 = 64;
@@ -182,7 +183,7 @@ pub const __STDC_IEC_60559_COMPLEX__: u32 = 201404;
 pub const __STDC_ISO_10646__: u32 = 201706;
 pub const __GNU_LIBRARY__: u32 = 6;
 pub const __GLIBC__: u32 = 2;
-pub const __GLIBC_MINOR__: u32 = 42;
+pub const __GLIBC_MINOR__: u32 = 43;
 pub const _SYS_CDEFS_H: u32 = 1;
 pub const __glibc_c99_flexarr_available: u32 = 1;
 pub const __LDOUBLE_REDIRECTS_TO_FLOAT128_ABI: u32 = 0;
@@ -334,6 +335,7 @@ pub const EXIT_FAILURE: u32 = 1;
 pub const EXIT_SUCCESS: u32 = 0;
 pub const _ALLOCA_H: u32 = 1;
 pub const _ASSERT_H: u32 = 1;
+pub const __ASSERT_VARIADIC: u32 = 0;
 pub const GS_MAX_TEXTURES: u32 = 8;
 pub const GS_BUILD_MIPMAPS: u32 = 1;
 pub const GS_DYNAMIC: u32 = 2;
@@ -654,16 +656,18 @@ pub const VIDEO_OUTPUT_INVALIDPARAM: i32 = -1;
 pub const VIDEO_OUTPUT_FAIL: i32 = -2;
 pub const CALL_PARAM_IN: u32 = 1;
 pub const CALL_PARAM_OUT: u32 = 2;
-pub const LIBOBS_API_MAJOR_VER: u32 = 32;
-pub const LIBOBS_API_MINOR_VER: u32 = 1;
-pub const LIBOBS_API_PATCH_VER: u32 = 2;
-pub const OBS_DATA_PATH: &[u8; 10] = b"share/obs\0";
-pub const OBS_PLUGIN_PATH: &[u8; 78] =
-    b"/nix/store/w39p7q05phx662mhh6v53zkf4wx1pm4q-obs-studio-32.1.2/lib/obs-plugins\0";
-pub const OBS_PLUGIN_DESTINATION: &[u8; 78] =
-    b"/nix/store/w39p7q05phx662mhh6v53zkf4wx1pm4q-obs-studio-32.1.2/lib/obs-plugins\0";
+pub const LIBOBS_API_MAJOR_VER: u32 = 33;
+pub const LIBOBS_API_MINOR_VER: u32 = 0;
+pub const LIBOBS_API_PATCH_VER: u32 = 3;
+pub const OBS_DATA_PATH: &[u8; 11] = b"../../data\0";
+pub const OBS_PLUGIN_PATH: &[u8; 27] = b"../../obs-plugins/%module%\0";
+pub const OBS_PLUGIN_DESTINATION: &[u8; 12] = b"obs-plugins\0";
+pub const OBS_INSTALL_PREFIX: &[u8; 1] = b"\0";
+pub const OBS_RELATIVE_PREFIX: &[u8; 7] = b"../../\0";
+pub const OBS_VERSION: &[u8; 8] = b"unknown\0";
 pub const OBS_RELEASE_CANDIDATE: u32 = 0;
 pub const OBS_BETA: u32 = 0;
+pub const OBS_INSTALL_DATA_PATH: &[u8; 12] = b"/../../data\0";
 pub const MAX_CHANNELS: u32 = 64;
 pub const OBS_ALIGN_CENTER: u32 = 0;
 pub const OBS_ALIGN_LEFT: u32 = 1;
@@ -723,6 +727,7 @@ pub const OBS_ENCODER_CAP_DYN_BITRATE: u32 = 4;
 pub const OBS_ENCODER_CAP_INTERNAL: u32 = 8;
 pub const OBS_ENCODER_CAP_ROI: u32 = 16;
 pub const OBS_ENCODER_CAP_SCALING: u32 = 32;
+pub const OBS_ENCODER_CAP_MULTITRACK_DYN_BITRATE: u32 = 64;
 pub const OBS_OUTPUT_VIDEO: u32 = 1;
 pub const OBS_OUTPUT_AUDIO: u32 = 2;
 pub const OBS_OUTPUT_AV: u32 = 3;
@@ -1058,7 +1063,7 @@ pub struct __pthread_mutex_s {
     pub __nusers: ::std::os::raw::c_uint,
     pub __kind: ::std::os::raw::c_int,
     pub __spins: ::std::os::raw::c_short,
-    pub __elision: ::std::os::raw::c_short,
+    pub __unused: ::std::os::raw::c_short,
     pub __list: __pthread_list_t,
 }
 #[allow(clippy::unnecessary_operation, clippy::identity_op)]
@@ -1077,8 +1082,8 @@ const _: () = {
         [::std::mem::offset_of!(__pthread_mutex_s, __kind) - 16usize];
     ["Offset of field: __pthread_mutex_s::__spins"]
         [::std::mem::offset_of!(__pthread_mutex_s, __spins) - 20usize];
-    ["Offset of field: __pthread_mutex_s::__elision"]
-        [::std::mem::offset_of!(__pthread_mutex_s, __elision) - 22usize];
+    ["Offset of field: __pthread_mutex_s::__unused"]
+        [::std::mem::offset_of!(__pthread_mutex_s, __unused) - 22usize];
     ["Offset of field: __pthread_mutex_s::__list"]
         [::std::mem::offset_of!(__pthread_mutex_s, __list) - 24usize];
 };
@@ -1102,8 +1107,7 @@ pub struct __pthread_rwlock_arch_t {
     pub __pad4: ::std::os::raw::c_uint,
     pub __cur_writer: ::std::os::raw::c_int,
     pub __shared: ::std::os::raw::c_int,
-    pub __rwelision: ::std::os::raw::c_schar,
-    pub __pad1: [::std::os::raw::c_uchar; 7usize],
+    pub __pad1: ::std::os::raw::c_ulong,
     pub __pad2: ::std::os::raw::c_ulong,
     pub __flags: ::std::os::raw::c_uint,
 }
@@ -1128,10 +1132,8 @@ const _: () = {
         [::std::mem::offset_of!(__pthread_rwlock_arch_t, __cur_writer) - 24usize];
     ["Offset of field: __pthread_rwlock_arch_t::__shared"]
         [::std::mem::offset_of!(__pthread_rwlock_arch_t, __shared) - 28usize];
-    ["Offset of field: __pthread_rwlock_arch_t::__rwelision"]
-        [::std::mem::offset_of!(__pthread_rwlock_arch_t, __rwelision) - 32usize];
     ["Offset of field: __pthread_rwlock_arch_t::__pad1"]
-        [::std::mem::offset_of!(__pthread_rwlock_arch_t, __pad1) - 33usize];
+        [::std::mem::offset_of!(__pthread_rwlock_arch_t, __pad1) - 32usize];
     ["Offset of field: __pthread_rwlock_arch_t::__pad2"]
         [::std::mem::offset_of!(__pthread_rwlock_arch_t, __pad2) - 40usize];
     ["Offset of field: __pthread_rwlock_arch_t::__flags"]
@@ -1959,20 +1961,6 @@ unsafe extern "C" {
     ) -> usize;
 }
 unsafe extern "C" {
-    pub fn memcpy(
-        __dest: *mut ::std::os::raw::c_void,
-        __src: *const ::std::os::raw::c_void,
-        __n: ::std::os::raw::c_ulong,
-    ) -> *mut ::std::os::raw::c_void;
-}
-unsafe extern "C" {
-    pub fn memmove(
-        __dest: *mut ::std::os::raw::c_void,
-        __src: *const ::std::os::raw::c_void,
-        __n: ::std::os::raw::c_ulong,
-    ) -> *mut ::std::os::raw::c_void;
-}
-unsafe extern "C" {
     pub fn memccpy(
         __dest: *mut ::std::os::raw::c_void,
         __src: *const ::std::os::raw::c_void,
@@ -1981,18 +1969,11 @@ unsafe extern "C" {
     ) -> *mut ::std::os::raw::c_void;
 }
 unsafe extern "C" {
-    pub fn memset(
+    pub fn memset_explicit(
         __s: *mut ::std::os::raw::c_void,
         __c: ::std::os::raw::c_int,
-        __n: ::std::os::raw::c_ulong,
+        __n: usize,
     ) -> *mut ::std::os::raw::c_void;
-}
-unsafe extern "C" {
-    pub fn memcmp(
-        __s1: *const ::std::os::raw::c_void,
-        __s2: *const ::std::os::raw::c_void,
-        __n: ::std::os::raw::c_ulong,
-    ) -> ::std::os::raw::c_int;
 }
 unsafe extern "C" {
     pub fn __memcmpeq(
@@ -2175,9 +2156,6 @@ unsafe extern "C" {
     ) -> *mut ::std::os::raw::c_void;
 }
 unsafe extern "C" {
-    pub fn strlen(__s: *const ::std::os::raw::c_char) -> ::std::os::raw::c_ulong;
-}
-unsafe extern "C" {
     pub fn strnlen(__string: *const ::std::os::raw::c_char, __maxlen: usize) -> usize;
 }
 unsafe extern "C" {
@@ -2305,15 +2283,15 @@ unsafe extern "C" {
     pub fn strlcpy(
         __dest: *mut ::std::os::raw::c_char,
         __src: *const ::std::os::raw::c_char,
-        __n: ::std::os::raw::c_ulong,
-    ) -> ::std::os::raw::c_ulong;
+        __n: usize,
+    ) -> usize;
 }
 unsafe extern "C" {
     pub fn strlcat(
         __dest: *mut ::std::os::raw::c_char,
         __src: *const ::std::os::raw::c_char,
-        __n: ::std::os::raw::c_ulong,
-    ) -> ::std::os::raw::c_ulong;
+        __n: usize,
+    ) -> usize;
 }
 #[repr(C)]
 #[derive(Debug, Default, Copy, Clone)]
@@ -10326,10 +10304,21 @@ pub struct obs_source_info {
     pub filter_add: ::std::option::Option<
         unsafe extern "C" fn(data: *mut ::std::os::raw::c_void, source: *mut obs_source_t),
     >,
+    #[doc = " Gets custom icons for dark and light themes"]
+    pub get_dark_icon: ::std::option::Option<
+        unsafe extern "C" fn(
+            type_data: *mut ::std::os::raw::c_void,
+        ) -> *const ::std::os::raw::c_char,
+    >,
+    pub get_light_icon: ::std::option::Option<
+        unsafe extern "C" fn(
+            type_data: *mut ::std::os::raw::c_void,
+        ) -> *const ::std::os::raw::c_char,
+    >,
 }
 #[allow(clippy::unnecessary_operation, clippy::identity_op)]
 const _: () = {
-    ["Size of obs_source_info"][::std::mem::size_of::<obs_source_info>() - 408usize];
+    ["Size of obs_source_info"][::std::mem::size_of::<obs_source_info>() - 424usize];
     ["Alignment of obs_source_info"][::std::mem::align_of::<obs_source_info>() - 8usize];
     ["Offset of field: obs_source_info::id"][::std::mem::offset_of!(obs_source_info, id) - 0usize];
     ["Offset of field: obs_source_info::type_"]
@@ -10434,6 +10423,10 @@ const _: () = {
         [::std::mem::offset_of!(obs_source_info, video_get_color_space) - 392usize];
     ["Offset of field: obs_source_info::filter_add"]
         [::std::mem::offset_of!(obs_source_info, filter_add) - 400usize];
+    ["Offset of field: obs_source_info::get_dark_icon"]
+        [::std::mem::offset_of!(obs_source_info, get_dark_icon) - 408usize];
+    ["Offset of field: obs_source_info::get_light_icon"]
+        [::std::mem::offset_of!(obs_source_info, get_light_icon) - 416usize];
 };
 impl Default for obs_source_info {
     fn default() -> Self {
@@ -12138,6 +12131,8 @@ unsafe extern "C" {
         unmute: *const ::std::os::raw::c_char,
         push_to_mute: *const ::std::os::raw::c_char,
         push_to_talk: *const ::std::os::raw::c_char,
+        monitor_on: *const ::std::os::raw::c_char,
+        monitor_off: *const ::std::os::raw::c_char,
     );
 }
 unsafe extern "C" {
@@ -12455,6 +12450,64 @@ pub const obs_module_load_state_OBS_MODULE_FAILED_TO_OPEN: obs_module_load_state
 pub const obs_module_load_state_OBS_MODULE_FAILED_TO_INITIALIZE: obs_module_load_state = 6;
 #[doc = " Used by libobs to define the state of a plugin/module."]
 pub type obs_module_load_state = ::std::os::raw::c_uint;
+pub const obs_runtime_module_type_OBS_MODULE_TYPE_UNDEFINED: obs_runtime_module_type = 0;
+pub const obs_runtime_module_type_OBS_MODULE_TYPE_CORE: obs_runtime_module_type = 1;
+pub const obs_runtime_module_type_OBS_MODULE_TYPE_PLUGIN: obs_runtime_module_type = 2;
+pub const obs_runtime_module_type_OBS_MODULE_TYPE_LEGACY_PLUGIN: obs_runtime_module_type = 3;
+pub type obs_runtime_module_type = ::std::os::raw::c_uint;
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct obs_runtime_module_path {
+    pub binary: *const ::std::os::raw::c_char,
+    pub data: *const ::std::os::raw::c_char,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of obs_runtime_module_path"][::std::mem::size_of::<obs_runtime_module_path>() - 16usize];
+    ["Alignment of obs_runtime_module_path"]
+        [::std::mem::align_of::<obs_runtime_module_path>() - 8usize];
+    ["Offset of field: obs_runtime_module_path::binary"]
+        [::std::mem::offset_of!(obs_runtime_module_path, binary) - 0usize];
+    ["Offset of field: obs_runtime_module_path::data"]
+        [::std::mem::offset_of!(obs_runtime_module_path, data) - 8usize];
+};
+impl Default for obs_runtime_module_path {
+    fn default() -> Self {
+        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        unsafe {
+            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            s.assume_init()
+        }
+    }
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct obs_runtime_module_info {
+    pub path_info: obs_runtime_module_path,
+    pub type_: obs_runtime_module_type,
+    pub name: *const ::std::os::raw::c_char,
+}
+#[allow(clippy::unnecessary_operation, clippy::identity_op)]
+const _: () = {
+    ["Size of obs_runtime_module_info"][::std::mem::size_of::<obs_runtime_module_info>() - 32usize];
+    ["Alignment of obs_runtime_module_info"]
+        [::std::mem::align_of::<obs_runtime_module_info>() - 8usize];
+    ["Offset of field: obs_runtime_module_info::path_info"]
+        [::std::mem::offset_of!(obs_runtime_module_info, path_info) - 0usize];
+    ["Offset of field: obs_runtime_module_info::type_"]
+        [::std::mem::offset_of!(obs_runtime_module_info, type_) - 16usize];
+    ["Offset of field: obs_runtime_module_info::name"]
+        [::std::mem::offset_of!(obs_runtime_module_info, name) - 24usize];
+};
+impl Default for obs_runtime_module_info {
+    fn default() -> Self {
+        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        unsafe {
+            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            s.assume_init()
+        }
+    }
+}
 #[repr(C)]
 #[derive(Copy, Clone)]
 pub struct obs_transform_info {
@@ -13060,10 +13113,6 @@ unsafe extern "C" {
     pub fn obs_add_safe_module(name: *const ::std::os::raw::c_char);
 }
 unsafe extern "C" {
-    #[doc = " Adds a module to the list of core modules (which cannot be disabled).\n If the list is empty, all modules are allowed.\n\n @param  name  Specifies the module's name (filename sans extension)."]
-    pub fn obs_add_core_module(name: *const ::std::os::raw::c_char);
-}
-unsafe extern "C" {
     #[doc = " Automatically loads all modules from module paths (convenience function)"]
     pub fn obs_load_all_modules();
 }
@@ -13142,10 +13191,11 @@ pub struct obs_module_info2 {
     pub bin_path: *const ::std::os::raw::c_char,
     pub data_path: *const ::std::os::raw::c_char,
     pub name: *const ::std::os::raw::c_char,
+    pub type_: obs_runtime_module_type,
 }
 #[allow(clippy::unnecessary_operation, clippy::identity_op)]
 const _: () = {
-    ["Size of obs_module_info2"][::std::mem::size_of::<obs_module_info2>() - 24usize];
+    ["Size of obs_module_info2"][::std::mem::size_of::<obs_module_info2>() - 32usize];
     ["Alignment of obs_module_info2"][::std::mem::align_of::<obs_module_info2>() - 8usize];
     ["Offset of field: obs_module_info2::bin_path"]
         [::std::mem::offset_of!(obs_module_info2, bin_path) - 0usize];
@@ -13153,6 +13203,8 @@ const _: () = {
         [::std::mem::offset_of!(obs_module_info2, data_path) - 8usize];
     ["Offset of field: obs_module_info2::name"]
         [::std::mem::offset_of!(obs_module_info2, name) - 16usize];
+    ["Offset of field: obs_module_info2::type_"]
+        [::std::mem::offset_of!(obs_module_info2, type_) - 24usize];
 };
 impl Default for obs_module_info2 {
     fn default() -> Self {
@@ -13172,6 +13224,32 @@ unsafe extern "C" {
         callback: obs_find_module_callback2_t,
         param: *mut ::std::os::raw::c_void,
     );
+}
+unsafe extern "C" {
+    #[doc = " Loads all registered core modules."]
+    pub fn obs_load_core_modules() -> bool;
+}
+unsafe extern "C" {
+    #[doc = " Loads plugins at a given path. omp defines if modern or legacy plugins at path."]
+    pub fn obs_load_plugins(
+        info: *mut obs_runtime_module_info,
+        error: *mut obs_module_failure_info,
+    );
+}
+unsafe extern "C" {
+    #[doc = " Returns true if a module is a core module."]
+    pub fn obs_is_core_module(module: *mut obs_module_t) -> bool;
+}
+unsafe extern "C" {
+    pub fn obs_is_legacy_module(module: *mut obs_module_t) -> bool;
+}
+unsafe extern "C" {
+    #[doc = " Finds and loads a particular core module.\n  Returns false if module cant be found."]
+    pub fn find_core_module(
+        info: *mut obs_runtime_module_info,
+        callback: obs_find_module_callback2_t,
+        data: *mut ::std::os::raw::c_void,
+    ) -> bool;
 }
 pub type obs_enum_module_callback_t = ::std::option::Option<
     unsafe extern "C" fn(param: *mut ::std::os::raw::c_void, module: *mut obs_module_t),
@@ -13902,7 +13980,7 @@ unsafe extern "C" {
     pub fn obs_source_removed(source: *const obs_source_t) -> bool;
 }
 unsafe extern "C" {
-    #[doc = " The 'hidden' flag is not the same as a sceneitem's visibility. It is a\n property the determines if it can be found through searches. **/\n/** Simply sets a 'hidden' flag when the source is still alive but shouldn't be found"]
+    #[doc = " Simply sets a 'hidden' flag when the source is still alive but shouldn't be found"]
     pub fn obs_source_set_hidden(source: *mut obs_source_t, hidden: bool);
 }
 unsafe extern "C" {
@@ -14309,6 +14387,12 @@ pub const obs_monitoring_type_OBS_MONITORING_TYPE_NONE: obs_monitoring_type = 0;
 pub const obs_monitoring_type_OBS_MONITORING_TYPE_MONITOR_ONLY: obs_monitoring_type = 1;
 pub const obs_monitoring_type_OBS_MONITORING_TYPE_MONITOR_AND_OUTPUT: obs_monitoring_type = 2;
 pub type obs_monitoring_type = ::std::os::raw::c_uint;
+unsafe extern "C" {
+    pub fn obs_source_set_monitoring_enabled(source: *mut obs_source_t, enabled: bool);
+}
+unsafe extern "C" {
+    pub fn obs_source_get_monitoring_enabled(source: *const obs_source_t) -> bool;
+}
 unsafe extern "C" {
     pub fn obs_source_set_monitoring_type(source: *mut obs_source_t, type_: obs_monitoring_type);
 }
@@ -16041,6 +16125,16 @@ unsafe extern "C" {
 unsafe extern "C" {
     pub fn obs_source_get_icon_type(id: *const ::std::os::raw::c_char) -> obs_icon_type;
 }
+unsafe extern "C" {
+    pub fn obs_source_get_dark_icon(
+        id: *const ::std::os::raw::c_char,
+    ) -> *const ::std::os::raw::c_char;
+}
+unsafe extern "C" {
+    pub fn obs_source_get_light_icon(
+        id: *const ::std::os::raw::c_char,
+    ) -> *const ::std::os::raw::c_char;
+}
 pub const obs_canvas_flags_MAIN: obs_canvas_flags = 1;
 pub const obs_canvas_flags_ACTIVATE: obs_canvas_flags = 2;
 pub const obs_canvas_flags_MIX_AUDIO: obs_canvas_flags = 4;
@@ -16206,11 +16300,15 @@ unsafe extern "C" {
     pub fn obs_canvas_render(canvas: *mut obs_canvas_t);
 }
 unsafe extern "C" {
+    #[doc = " Returns true if video of the canvas is active, false otherwise"]
+    pub fn obs_canvas_video_active(canvas: *mut obs_canvas_t) -> bool;
+}
+unsafe extern "C" {
     #[doc = " Required: Called when the module is loaded.  Use this function to load all\n the sources/encoders/outputs/services for your module, or anything else that\n may need loading.\n\n @return           Return true to continue loading the module, otherwise\n                   false to indicate failure and unload the module"]
     pub fn obs_module_load() -> bool;
 }
 unsafe extern "C" {
-    #[doc = " Optional: Called when the module is unloaded."]
+    #[doc = " Optional: Called when libobs is shutting down and the module is about\n to be unloaded. All libobs objects are still active and valid at this\n point. Use this function to save user settings and release any strong\n references that the module itself is holding to libobs objects (sources,\n canvases, outputs, encoders, and services).\n\n Do not attempt to release or destroy any still-active objects provided\n by the module - ensure that they can continue functioning even after\n returning from this function, as libobs may still need to call into the\n module's callbacks (e.g., destroy) to clean up any remaining instances.\n\n After this function returns, do not make any further libobs API calls\n outside of libobs callbacks."]
     pub fn obs_module_unload();
 }
 unsafe extern "C" {
@@ -16309,6 +16407,7 @@ pub const obs_frontend_event_OBS_FRONTEND_EVENT_THEME_CHANGED: obs_frontend_even
 pub const obs_frontend_event_OBS_FRONTEND_EVENT_SCREENSHOT_TAKEN: obs_frontend_event = 40;
 pub const obs_frontend_event_OBS_FRONTEND_EVENT_CANVAS_ADDED: obs_frontend_event = 41;
 pub const obs_frontend_event_OBS_FRONTEND_EVENT_CANVAS_REMOVED: obs_frontend_event = 42;
+pub const obs_frontend_event_OBS_FRONTEND_EVENT_REPLAY_BUFFER_SAVING: obs_frontend_event = 43;
 pub type obs_frontend_event = ::std::os::raw::c_uint;
 #[repr(C)]
 #[derive(Copy, Clone)]
@@ -16830,6 +16929,18 @@ unsafe extern "C" {
 }
 unsafe extern "C" {
     pub fn obs_frontend_remove_canvas(canvas: *mut obs_canvas_t) -> bool;
+}
+unsafe extern "C" {
+    pub fn obs_frontend_copy_sceneitem(item: *mut obs_sceneitem_t);
+}
+unsafe extern "C" {
+    pub fn obs_frontend_can_paste_sceneitem(duplicate: bool) -> bool;
+}
+unsafe extern "C" {
+    pub fn obs_frontend_paste_sceneitem(scene: *mut obs_scene_t, duplicate: bool);
+}
+unsafe extern "C" {
+    pub fn obs_frontend_is_safe_mode_enabled() -> bool;
 }
 pub type __builtin_va_list = [__va_list_tag; 1usize];
 #[repr(C)]

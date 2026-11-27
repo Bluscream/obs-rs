@@ -16,10 +16,11 @@ repository = "https://github.com/liveonassist/obs-rs"
 members = ["obs-sys-rs", "plugins/*"]
 
 [features]
-default = ["obs-32", "frontend-api"]
+default = ["obs-33", "frontend-api"]
 obs-30 = ["obs-sys-rs/obs-30"]
 obs-31 = ["obs-sys-rs/obs-31"]
 obs-32 = ["obs-sys-rs/obs-32"]
+obs-33 = ["obs-sys-rs/obs-33"]
 # Wraps `obs-frontend-api`, OBS Studio's UI-side plugin API. Enables the
 # matching `obs-sys-rs/frontend` bindings and link line. Disable for plugins
 # that only touch the source / output APIs, so they don't depend on the

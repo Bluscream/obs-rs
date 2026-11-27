@@ -39,7 +39,7 @@ log = "0.4"
 macroquad = "0.4"
 
 [features]
-default = ["wayland", "obs-32"]
+default = ["wayland", "obs-33"]
 
 # Input capture features - only one should be enabled at a time on Linux
 x11 = []            # Linux X11 input capture
@@ -50,6 +50,7 @@ wayland = ["evdev"] # Linux Wayland input capture (requires evdev)
 obs-30 = ["obs-rs/obs-30"]
 obs-31 = ["obs-rs/obs-31"]
 obs-32 = ["obs-rs/obs-32"]
+obs-33 = ["obs-rs/obs-33"]
 
 [lib]
 name = "avatarplugin"

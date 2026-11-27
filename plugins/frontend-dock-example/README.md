@@ -8,11 +8,11 @@ A minimal OBS Studio plugin that
 
 ## Build
 
-Needs the OBS 32 libraries (`libobs`, `libobs-frontend-api`), libclang for bindgen and the
+Needs the OBS 33 libraries (`libobs`, `libobs-frontend-api`), libclang for bindgen and the
 Qt 6 widgets development files (`qmake6` on `PATH`; `qtrs` also links `Qt6UiTools`).
 
 ```bash
-git submodule update --init obs-sys-rs/obs-v32
+git submodule update --init obs-sys-rs/obs-v33
 cargo build --release -p frontend-dock-example
 ```
 
