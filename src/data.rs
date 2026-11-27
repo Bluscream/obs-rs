@@ -46,26 +46,36 @@ pub enum DataType {
 }
 
 impl DataType {
-    /// Computes a `DataType` from a libobs type pair.
+    /// Computes a `DataType` from a libobs type pair, or `None` for
+    /// `OBS_DATA_NULL`, `OBS_DATA_NUM_INVALID` and values this crate does
+    /// not know.
     #[must_use]
-    pub fn new(typ: obs_data_type, numtyp: obs_data_number_type) -> Self {
+    pub fn new(typ: obs_data_type, numtyp: obs_data_number_type) -> Option<Self> {
         match typ {
-            obs_data_type_OBS_DATA_STRING => Self::String,
+            obs_data_type_OBS_DATA_STRING => Some(Self::String),
             obs_data_type_OBS_DATA_NUMBER => match numtyp {
-                obs_data_number_type_OBS_DATA_NUM_INT => Self::Int,
-                obs_data_number_type_OBS_DATA_NUM_DOUBLE => Self::Double,
-                _ => unimplemented!(),
+                obs_data_number_type_OBS_DATA_NUM_INT => Some(Self::Int),
+                obs_data_number_type_OBS_DATA_NUM_DOUBLE => Some(Self::Double),
+                _ => None,
             },
-            obs_data_type_OBS_DATA_BOOLEAN => Self::Boolean,
-            obs_data_type_OBS_DATA_OBJECT => Self::Object,
-            obs_data_type_OBS_DATA_ARRAY => Self::Array,
-            _ => unimplemented!(),
+            obs_data_type_OBS_DATA_BOOLEAN => Some(Self::Boolean),
+            obs_data_type_OBS_DATA_OBJECT => Some(Self::Object),
+            obs_data_type_OBS_DATA_ARRAY => Some(Self::Array),
+            _ => None,
         }
     }
 
-    unsafe fn from_item(item_ptr: *mut obs_data_item_t) -> Self {
-        let typ = obs_data_item_gettype(item_ptr);
-        let numtyp = obs_data_item_numtype(item_ptr);
+    /// # Safety
+    ///
+    /// `item_ptr` must be a live `obs_data_item_t`.
+    unsafe fn from_item(item_ptr: *mut obs_data_item_t) -> Option<Self> {
+        // SAFETY: the caller guarantees `item_ptr` is live.
+        let (typ, numtyp) = unsafe {
+            (
+                obs_data_item_gettype(item_ptr),
+                obs_data_item_numtype(item_ptr),
+            )
+        };
         Self::new(typ, numtyp)
     }
 }
@@ -315,29 +325,27 @@ impl DataObj<'_> {
     /// Returns `None` if `name` is missing or its stored type does not
     /// match `T::typ()`. Integer types are implicitly narrowed or widened
     /// as the type system permits.
-    #[allow(
-        clippy::missing_panics_doc,
-        reason = "the assert checks a libobs reference-count invariant, not input"
-    )]
     pub fn get<T: FromDataItem>(&self, name: impl AsRef<CStr>) -> Option<T> {
         let name = name.as_ref();
+        // SAFETY: `self` holds a reference to its object and `name` outlives the
+        // call; libobs returns null or a new reference to the item.
         let mut item_ptr = unsafe { obs_data_item_byname(self.as_ptr().cast_mut(), name.as_ptr()) };
         if item_ptr.is_null() {
             return None;
         }
-        // Release it immediately since it is also referenced by this object.
-        unsafe {
-            obs_data_item_release(&raw mut item_ptr);
-        }
-        assert!(!item_ptr.is_null()); // We should not be the last holder
-
-        let typ = unsafe { DataType::from_item(item_ptr) };
-
-        if typ == T::typ() {
-            unsafe { T::from_item_unchecked(item_ptr) }
-        } else {
-            None
-        }
+        // SAFETY: we hold a reference to `item_ptr`, and its stored type is
+        // checked against `T::typ()` before `from_item_unchecked` reads it.
+        let value = unsafe {
+            if DataType::from_item(item_ptr) == Some(T::typ()) {
+                T::from_item_unchecked(item_ptr)
+            } else {
+                None
+            }
+        };
+        // SAFETY: releases the reference `obs_data_item_byname` returned, after
+        // the last read through it.
+        unsafe { obs_data_item_release(&raw mut item_ptr) };
+        value
     }
 
     /// Sets the default value of `name`.
