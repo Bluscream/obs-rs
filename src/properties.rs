@@ -120,19 +120,13 @@ impl Properties {
     /// otherwise the list is restricted to the items added via
     /// [`ListProp::push`] / [`ListProp::insert`].
     ///
-    /// # Panics
-    ///
-    /// Panics if the tree already has a property called `name`.
-    #[allow(
-        clippy::expect_used,
-        reason = "libobs returns null for a duplicate property name; returning Option is an API change, deferred"
-    )]
+    /// Returns `None` if the tree already has a property called `name`.
     pub fn add_list<T: ListType>(
         &mut self,
         name: &CStr,
         description: &CStr,
         editable: bool,
-    ) -> ListProp<'_, T> {
+    ) -> Option<ListProp<'_, T>> {
         unsafe {
             let raw = obs_properties_add_list(
                 self.pointer,
@@ -146,7 +140,7 @@ impl Properties {
                 .into(),
                 T::format().into(),
             );
-            ListProp::from_raw(raw).expect("obs_properties_add_list")
+            ListProp::from_raw(raw)
         }
     }
 }
