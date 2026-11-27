@@ -365,7 +365,8 @@ impl EncoderRef {
         if ptr.is_null() {
             None
         } else {
-            Some(VideoRef::from_raw(ptr))
+            // SAFETY: libobs owns the encoder's video output until shutdown.
+            Some(unsafe { VideoRef::from_raw(ptr) })
         }
     }
 
@@ -377,7 +378,8 @@ impl EncoderRef {
         if ptr.is_null() {
             None
         } else {
-            Some(AudioRef::from_raw(ptr))
+            // SAFETY: libobs owns the encoder's audio output until shutdown.
+            Some(unsafe { AudioRef::from_raw(ptr) })
         }
     }
 }

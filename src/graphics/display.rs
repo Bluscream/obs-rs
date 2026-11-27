@@ -219,7 +219,7 @@ pub trait DrawCallback {
 /// # Safety
 ///
 /// Called only by OBS with a `data` pointer obtained from
-/// [`DrawCallbackId::new`]; user code should not invoke it directly.
+/// [`DisplayRef::add_draw_callback`]; user code should not invoke it directly.
 pub unsafe extern "C" fn draw_callback<S: DrawCallback>(
     data: *mut std::ffi::c_void,
     cx: u32,
@@ -244,7 +244,11 @@ pub struct DrawCallbackId<'a, S> {
 impl<'a, S> DrawCallbackId<'a, S> {
     /// Constructs a new handle binding `data` and `callback` to
     /// `display`. Used internally by [`DisplayRef::add_draw_callback`].
-    pub fn new(data: *mut S, callback: *const std::ffi::c_void, display: &'a DisplayRef) -> Self {
+    pub(crate) fn new(
+        data: *mut S,
+        callback: *const std::ffi::c_void,
+        display: &'a DisplayRef,
+    ) -> Self {
         DrawCallbackId {
             data,
             callback,

@@ -218,7 +218,9 @@ macro_rules! obs_register_module {
         pub unsafe extern "C" fn obs_module_set_pointer(
             raw: *mut $crate::obs_sys_rs::obs_module_t,
         ) {
-            OBS_MODULE = ModuleRef::from_raw(raw).ok().map(<$t>::new);
+            // SAFETY: libobs calls this once, on the loader thread, before any
+            // other module entry point, with the module's own valid pointer.
+            unsafe { OBS_MODULE = ModuleRef::from_raw(raw).ok().map(<$t>::new) };
         }
 
         #[allow(missing_safety_doc)]
@@ -309,12 +311,16 @@ impl std::fmt::Debug for ModuleRef {
 impl ModuleRef {
     /// Wraps a raw `obs_module_t*`.
     ///
-    /// Returns [`Error::NulPointer`] if `raw` is null.
-    ///
     /// # Errors
     ///
     /// Returns [`Error::NulPointer`] if `raw` is null.
-    pub fn from_raw(raw: *mut obs_module_t) -> Result<Self> {
+    ///
+    /// # Safety
+    ///
+    /// `raw` must be null or the `obs_module_t*` libobs passed to
+    /// `obs_module_set_pointer`; libobs keeps it valid until the module is
+    /// unloaded.
+    pub unsafe fn from_raw(raw: *mut obs_module_t) -> Result<Self> {
         if raw.is_null() {
             Err(Error::NulPointer("obs_module_t"))
         } else {

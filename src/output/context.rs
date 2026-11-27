@@ -266,14 +266,16 @@ impl OutputRef {
     #[must_use]
     pub fn video(&self) -> VideoRef {
         let video = unsafe { obs_output_video(self.inner) };
-        VideoRef::from_raw(video)
+        // SAFETY: libobs owns the output's video output until shutdown.
+        unsafe { VideoRef::from_raw(video) }
     }
 
     /// Returns the audio output bound to this output.
     #[must_use]
     pub fn audio(&self) -> AudioRef {
         let audio = unsafe { obs_output_audio(self.inner) };
-        AudioRef::from_raw(audio)
+        // SAFETY: libobs owns the output's audio output until shutdown.
+        unsafe { AudioRef::from_raw(audio) }
     }
 
     /// Equivalent to [`set_video_and_audio`](Self::set_video_and_audio).

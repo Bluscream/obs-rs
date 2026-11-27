@@ -76,7 +76,12 @@ pub struct VideoDataSourceContext {
 
 impl VideoDataSourceContext {
     /// Wraps a raw `obs_source_frame*`.
-    pub fn from_raw(pointer: *mut obs_source_frame) -> Self {
+    ///
+    /// # Safety
+    ///
+    /// `pointer` must point to a valid `obs_source_frame` frame (not null) that stays
+    /// valid, and is not accessed elsewhere, while the context is used.
+    pub unsafe fn from_raw(pointer: *mut obs_source_frame) -> Self {
         Self { pointer }
     }
 
@@ -130,7 +135,12 @@ pub struct VideoDataOutputContext {
 
 impl VideoDataOutputContext {
     /// Wraps a raw `video_data*`.
-    pub fn from_raw(pointer: *mut video_data) -> Self {
+    ///
+    /// # Safety
+    ///
+    /// `pointer` must point to a valid `video_data` frame (not null) that stays
+    /// valid, and is not accessed elsewhere, while the context is used.
+    pub unsafe fn from_raw(pointer: *mut video_data) -> Self {
         Self { pointer }
     }
 
@@ -251,13 +261,18 @@ impl VideoInfo {
 #[allow(unused)]
 pub struct VideoRef {
     /// Pointer to the underlying `video_t`.
-    pub pointer: *mut video_t,
+    pub(crate) pointer: *mut video_t,
 }
 
 #[allow(unused)]
 impl VideoRef {
     /// Wraps a raw `video_t*`.
-    pub fn from_raw(pointer: *mut video_t) -> Self {
+    ///
+    /// # Safety
+    ///
+    /// `pointer` must be null or a `video_t` owned by libobs that outlives the
+    /// wrapper (libobs's outputs live until `obs_shutdown`).
+    pub unsafe fn from_raw(pointer: *mut video_t) -> Self {
         Self { pointer }
     }
 

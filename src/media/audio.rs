@@ -16,7 +16,12 @@ pub struct AudioDataContext {
 
 impl AudioDataContext {
     /// Wraps a raw `obs_audio_data*`.
-    pub fn from_raw(pointer: *mut obs_audio_data) -> Self {
+    ///
+    /// # Safety
+    ///
+    /// `pointer` must be null or point to a valid `obs_audio_data` buffer that stays
+    /// valid, and is not accessed elsewhere, while the context is used.
+    pub unsafe fn from_raw(pointer: *mut obs_audio_data) -> Self {
         Self { pointer }
     }
 
@@ -67,7 +72,12 @@ pub struct AudioDataOutputContext {
 
 impl AudioDataOutputContext {
     /// Wraps a raw `audio_data*`.
-    pub fn from_raw(pointer: *mut audio_data) -> Self {
+    ///
+    /// # Safety
+    ///
+    /// `pointer` must point to a valid `audio_data` buffer (not null) that stays
+    /// valid, and is not accessed elsewhere, while the context is used.
+    pub unsafe fn from_raw(pointer: *mut audio_data) -> Self {
         Self { pointer }
     }
 
@@ -106,12 +116,17 @@ pub struct AudioInfo {
 /// owns the underlying object.
 pub struct AudioRef {
     /// Pointer to the underlying `audio_t`.
-    pub pointer: *mut audio_t,
+    pub(crate) pointer: *mut audio_t,
 }
 
 impl AudioRef {
     /// Wraps a raw `audio_t*`.
-    pub fn from_raw(pointer: *mut audio_t) -> Self {
+    ///
+    /// # Safety
+    ///
+    /// `pointer` must be null or a `audio_t` owned by libobs that outlives the
+    /// wrapper (libobs's outputs live until `obs_shutdown`).
+    pub unsafe fn from_raw(pointer: *mut audio_t) -> Self {
         Self { pointer }
     }
 
