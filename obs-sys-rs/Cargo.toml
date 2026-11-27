@@ -12,10 +12,14 @@ license = "GPL-2.0"
 repository = "https://github.com/liveonassist/obs-rs"
 
 [features]
-default = ["obs-32"]
+default = ["obs-32", "frontend"]
 obs-30 = []
 obs-31 = []
 obs-32 = []
+# Generates bindings for `obs-frontend-api.h` and links `obs-frontend-api`,
+# the OBS Studio UI library. Plugins that only use libobs can drop it so
+# they load in any libobs host, not just OBS Studio.
+frontend = []
 
 [build-dependencies]
 bindgen = "0.72"

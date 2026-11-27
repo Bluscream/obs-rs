@@ -20,11 +20,11 @@ default = ["obs-32", "frontend-api"]
 obs-30 = ["obs-sys-rs/obs-30"]
 obs-31 = ["obs-sys-rs/obs-31"]
 obs-32 = ["obs-sys-rs/obs-32"]
-# Wraps `obs-frontend-api`, OBS Studio's UI-side plugin API. The C library
-# is already linked unconditionally by `obs-sys-rs`; this feature toggles
-# the Rust wrappers, not the link line. Disable to shrink compile time when
-# building plugins that only touch the source / output APIs.
-frontend-api = []
+# Wraps `obs-frontend-api`, OBS Studio's UI-side plugin API. Enables the
+# matching `obs-sys-rs/frontend` bindings and link line. Disable for plugins
+# that only touch the source / output APIs, so they don't depend on the
+# OBS Studio UI library.
+frontend-api = ["obs-sys-rs/frontend"]
 # Adds `cxx::UniquePtr<T>` ergonomic conversion into `OwnedQtPtr` for
 # plugin authors using `cxx-qt` to construct Qt widgets. Pulls `cxx` into
 # the dependency graph; transparent if your plugin already uses cxx-qt

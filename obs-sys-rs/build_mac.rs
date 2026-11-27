@@ -9,7 +9,7 @@ fn install_roots() -> Vec<PathBuf> {
     ]
 }
 
-pub fn find_mac_obs_lib() {
+pub fn find_mac_obs_lib(frontend: bool) {
     if let Some(path) = env::var("LIBOBS_PATH").ok() {
         println!("cargo:rustc-link-search=native={}", path);
         return;
@@ -47,7 +47,7 @@ pub fn find_mac_obs_lib() {
             }
         }
 
-        if !found_obs_frontend {
+        if frontend && !found_obs_frontend {
             if let Ok(meta) = fs::metadata(c.join("libobs-frontend-api.1.dylib")) {
                 if meta.is_file() {
                     println!("cargo:rustc-link-search={}", c.display());
@@ -62,7 +62,7 @@ pub fn find_mac_obs_lib() {
         panic!("could not find libobs - install OBS or set LIBOBS_PATH");
     }
 
-    if !found_obs_frontend {
+    if frontend && !found_obs_frontend {
         panic!("could not find libobs-frontend-api - install OBS or set LIBOBS_PATH");
     }
 }

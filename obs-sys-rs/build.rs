@@ -158,7 +158,9 @@ fn linux_detect_libobs_major() -> Option<u32> {
 
 fn main() {
     println!("cargo:rerun-if-changed=wrapper.h");
+    println!("cargo:rerun-if-changed=wrapper-frontend.h");
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-env-changed=CARGO_FEATURE_FRONTEND");
     println!("cargo:rerun-if-env-changed=DONT_USE_GENERATED_BINDINGS");
     println!("cargo:rerun-if-env-changed=OBS_LIBRARY_MAJOR_VER");
     println!("cargo:rerun-if-env-changed=SIMDE_INCLUDE_DIR");
@@ -168,6 +170,7 @@ fn main() {
     }
 
     let major = selected_obs_major();
+    let frontend = env::var("CARGO_FEATURE_FRONTEND").is_ok();
     let submodule = submodule_dir(major);
 
     let header_version = read_header_version(&submodule);
@@ -217,11 +220,13 @@ fn main() {
     #[cfg(not(target_os = "macos"))]
     {
         println!("cargo:rustc-link-lib=dylib=obs");
-        println!("cargo:rustc-link-lib=dylib=obs-frontend-api");
+        if frontend {
+            println!("cargo:rustc-link-lib=dylib=obs-frontend-api");
+        }
     }
 
     #[cfg(target_os = "macos")]
-    build_mac::find_mac_obs_lib();
+    build_mac::find_mac_obs_lib(frontend);
 
     #[cfg(windows)]
     build_win::find_windows_obs_lib();
@@ -240,10 +245,12 @@ fn main() {
     // The frontend-api header moved between OBS releases: v30 keeps it under
     // UI/obs-frontend-api/, v31+ relocated it to frontend/api/. Add whichever
     // directory actually exists in the pinned submodule.
-    for rel in ["UI/obs-frontend-api", "frontend/api"] {
-        let dir = submodule.join(rel);
-        if dir.is_dir() {
-            clang_args.push(format!("-I{}", dir.display()));
+    if frontend {
+        for rel in ["UI/obs-frontend-api", "frontend/api"] {
+            let dir = submodule.join(rel);
+            if dir.is_dir() {
+                clang_args.push(format!("-I{}", dir.display()));
+            }
         }
     }
 
@@ -301,8 +308,11 @@ fn main() {
     .expect("write obsconfig.h stub");
     clang_args.push(format!("-I{}", stub_dir.display()));
 
-    let builder = bindgen::Builder::default()
-        .header("wrapper.h")
+    let mut builder = bindgen::Builder::default().header("wrapper.h");
+    if frontend {
+        builder = builder.header("wrapper-frontend.h");
+    }
+    let builder = builder
         .clang_args(&clang_args)
         .blocklist_type("_bindgen_ty_2")
         .blocklist_type("_bindgen_ty_3")
@@ -323,8 +333,9 @@ fn main() {
                 .write_to_file(&out_path)
                 .expect("Couldn't write bindings!");
             // Only refresh the in-tree fallback when building the default major
-            // (latest stable). Older majors don't have committed fallbacks.
-            if major == *SUPPORTED_MAJORS.last().unwrap() {
+            // (latest stable) with the frontend API, so the fallback stays a
+            // superset. Older majors don't have committed fallbacks.
+            if frontend && major == *SUPPORTED_MAJORS.last().unwrap() {
                 fs::copy(&out_path, "generated/bindings.rs").expect("Could not copy bindings!");
             }
         }
