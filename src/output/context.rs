@@ -47,11 +47,15 @@ impl_ptr_wrapper!(
     obs_output_release
 );
 
+/// Collects a reference to each enumerated object into the `Vec<OutputRef>`
+/// behind `params`.
 unsafe extern "C" fn enum_proc(params: *mut std::ffi::c_void, output: *mut obs_output_t) -> bool {
-    let mut v = unsafe { Box::<Vec<*mut obs_output_t>>::from_raw(params.cast()) };
-    v.push(output);
-    // Hand the box back to the caller as a raw pointer; OBS still owns it.
-    let _ = Box::into_raw(v);
+    // SAFETY: `params` is the `&mut Vec<OutputRef>` that `all_outputs` passes to
+    // `obs_enum_outputs`, which calls this synchronously.
+    let outputs = unsafe { &mut *params.cast::<Vec<OutputRef>>() };
+    // libobs holds `outputs_mutex` while calling us, so `output` cannot be destroyed
+    // before the reference is taken; one already being destroyed yields None.
+    outputs.extend(OutputRef::from_raw(output));
     true
 }
 
@@ -80,17 +84,11 @@ impl OutputRef {
 
     /// Returns handles to every output OBS currently knows about.
     pub fn all_outputs() -> Vec<Self> {
-        let outputs = Vec::<*mut obs_output_t>::new();
-        let params = Box::into_raw(Box::new(outputs));
-        unsafe {
-            // `obs_enum_outputs` would return `weak_ref`, so `get_ref` needed
-            obs_enum_outputs(Some(enum_proc), params.cast());
-        }
-        let outputs = unsafe { Box::from_raw(params) };
+        let mut outputs = Vec::new();
+        // SAFETY: `enum_proc` matches the callback signature and only uses
+        // `params` as the `Vec<OutputRef>` it points to, which outlives the call.
+        unsafe { obs_enum_outputs(Some(enum_proc), (&raw mut outputs).cast()) };
         outputs
-            .into_iter()
-            .filter_map(OutputRef::from_raw)
-            .collect()
     }
     /// Returns the registered identifier of every output type known to
     /// OBS.

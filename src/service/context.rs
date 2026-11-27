@@ -167,10 +167,15 @@ impl_ptr_wrapper!(
     obs_service_release
 );
 
+/// Collects a reference to each enumerated object into the `Vec<ServiceRef>`
+/// behind `params`.
 unsafe extern "C" fn enum_proc(params: *mut std::ffi::c_void, service: *mut obs_service_t) -> bool {
-    let mut v = unsafe { Box::<Vec<*mut obs_service_t>>::from_raw(params.cast()) };
-    v.push(service);
-    let _ = Box::into_raw(v);
+    // SAFETY: `params` is the `&mut Vec<ServiceRef>` that `all_services` passes to
+    // `obs_enum_services`, which calls this synchronously.
+    let services = unsafe { &mut *params.cast::<Vec<ServiceRef>>() };
+    // libobs holds `services_mutex` while calling us, so `service` cannot be destroyed
+    // before the reference is taken; one already being destroyed yields None.
+    services.extend(ServiceRef::from_raw(service));
     true
 }
 
@@ -220,16 +225,11 @@ impl ServiceRef {
 
     /// Returns handles to every service OBS currently knows about.
     pub fn all_services() -> Vec<Self> {
-        let services: Vec<*mut obs_service_t> = Vec::new();
-        let params = Box::into_raw(Box::new(services));
-        unsafe {
-            obs_enum_services(Some(enum_proc), params.cast());
-        }
-        let services = unsafe { Box::from_raw(params) };
+        let mut services = Vec::new();
+        // SAFETY: `enum_proc` matches the callback signature and only uses
+        // `params` as the `Vec<ServiceRef>` it points to, which outlives the call.
+        unsafe { obs_enum_services(Some(enum_proc), (&raw mut services).cast()) };
         services
-            .into_iter()
-            .filter_map(ServiceRef::from_raw)
-            .collect()
     }
 
     /// Returns the registered identifier of every service type known to
