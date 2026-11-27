@@ -33,6 +33,7 @@ impl Version {
     );
 
     /// Builds a version from its parts.
+    #[must_use]
     pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,
@@ -44,6 +45,7 @@ impl Version {
     /// The libobs the plugin is running in (`obs_get_version`).
     ///
     /// Callable from any thread, before or after OBS starts up.
+    #[must_use]
     pub fn running() -> Self {
         // SAFETY: `obs_get_version` takes no arguments, touches no state and
         // returns a constant compiled into libobs.
@@ -52,12 +54,14 @@ impl Version {
 
     /// Unpacks libobs's `MAKE_SEMANTIC_VERSION` form: major in the top 8
     /// bits, minor in the next 8 and patch in the low 16.
+    #[must_use]
     pub const fn from_packed(packed: u32) -> Self {
         Self::new(packed >> 24, (packed >> 16) & 0xff, packed & 0xffff)
     }
 
     /// Packs into libobs's `MAKE_SEMANTIC_VERSION` form, as returned by
     /// `obs_get_version` and expected from `obs_module_ver`.
+    #[must_use]
     pub const fn to_packed(self) -> u32 {
         (self.major << 24) | (self.minor << 16) | self.patch
     }

@@ -48,7 +48,7 @@ impl_ptr_wrapper!(
 );
 
 unsafe extern "C" fn enum_proc(params: *mut std::ffi::c_void, output: *mut obs_output_t) -> bool {
-    let mut v = unsafe { Box::<Vec<*mut obs_output_t>>::from_raw(params as *mut _) };
+    let mut v = unsafe { Box::<Vec<*mut obs_output_t>>::from_raw(params.cast()) };
     v.push(output);
     // Hand the box back to the caller as a raw pointer; OBS still owns it.
     let _ = Box::into_raw(v);
@@ -80,7 +80,7 @@ impl OutputRef {
         let params = Box::into_raw(Box::new(outputs));
         unsafe {
             // `obs_enum_outputs` would return `weak_ref`, so `get_ref` needed
-            obs_enum_outputs(Some(enum_proc), params as *mut _);
+            obs_enum_outputs(Some(enum_proc), params.cast());
         }
         let outputs = unsafe { Box::from_raw(params) };
         outputs
@@ -90,19 +90,20 @@ impl OutputRef {
     }
     /// Returns the registered identifier of every output type known to
     /// OBS.
+    #[must_use]
     pub fn all_types() -> Vec<String> {
         let mut types = Vec::new();
         let mut id = std::ptr::null();
         for idx in 0.. {
             unsafe {
-                if !obs_enum_output_types(idx, &mut id) {
+                if !obs_enum_output_types(idx, &raw mut id) {
                     break;
                 }
             }
             if id.is_null() {
-                types.push(String::new())
+                types.push(String::new());
             } else {
-                types.push(unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned())
+                types.push(unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned());
             }
         }
         types
@@ -136,6 +137,7 @@ impl OutputRef {
     }
 
     /// Returns whether the output is currently delivering data.
+    #[must_use]
     pub fn is_active(&self) -> bool {
         unsafe { obs_output_active(self.inner) }
     }
@@ -147,11 +149,13 @@ impl OutputRef {
     }
 
     /// Returns the configured delivery delay, in seconds.
+    #[must_use]
     pub fn delay(&self) -> u32 {
         unsafe { obs_output_get_delay(self.inner) }
     }
 
     /// Returns whether the output supports pausing.
+    #[must_use]
     pub fn can_pause(&self) -> bool {
         unsafe { obs_output_can_pause(self.inner) }
     }
@@ -162,6 +166,7 @@ impl OutputRef {
     }
 
     /// Returns whether the output is currently paused.
+    #[must_use]
     pub fn is_paused(&self) -> bool {
         unsafe { obs_output_paused(self.inner) }
     }
@@ -178,6 +183,7 @@ impl OutputRef {
 
     /// Returns a new reference to the bound video encoder, or `None` if
     /// none is set.
+    #[must_use]
     pub fn video_encoder(&self) -> Option<EncoderRef> {
         EncoderRef::from_raw(unsafe { obs_output_get_video_encoder(self.inner) })
     }
@@ -194,6 +200,7 @@ impl OutputRef {
 
     /// Returns a new reference to the audio encoder bound to track `idx`,
     /// or `None` if none is set.
+    #[must_use]
     pub fn audio_encoder(&self, idx: usize) -> Option<EncoderRef> {
         EncoderRef::from_raw(unsafe { obs_output_get_audio_encoder(self.inner, idx as _) })
     }
@@ -206,6 +213,7 @@ impl OutputRef {
 
     /// Returns the `OBS_OUTPUT_*` flags of the registered output type
     /// `id`, or `0` if no such type is registered.
+    #[must_use]
     pub fn registered_flags(id: &CStr) -> u32 {
         unsafe { obs_get_output_flags(id.as_ptr()) }
     }
@@ -216,6 +224,7 @@ impl OutputRef {
     /// Only the module that registered the output type knows the pointee's
     /// type and synchronization; dereferencing it is that module's
     /// responsibility.
+    #[must_use]
     pub fn type_data(&self) -> *mut std::ffi::c_void {
         unsafe { obs_obj_get_data(self.inner.cast()) }
     }
@@ -226,6 +235,7 @@ impl OutputRef {
     }
 
     /// Returns whether the output is ready to begin capturing data.
+    #[must_use]
     pub fn can_start_capture(&self, flags: u32) -> bool {
         unsafe { obs_output_can_begin_data_capture(self.inner, flags) }
     }
@@ -241,12 +251,14 @@ impl OutputRef {
     }
 
     /// Returns the video output bound to this output.
+    #[must_use]
     pub fn video(&self) -> VideoRef {
         let video = unsafe { obs_output_video(self.inner) };
         VideoRef::from_raw(video)
     }
 
     /// Returns the audio output bound to this output.
+    #[must_use]
     pub fn audio(&self) -> AudioRef {
         let audio = unsafe { obs_output_audio(self.inner) };
         AudioRef::from_raw(audio)
@@ -254,7 +266,7 @@ impl OutputRef {
 
     /// Equivalent to [`set_video_and_audio`](Self::set_video_and_audio).
     pub fn set_media(&mut self, video: VideoRef, audio: AudioRef) {
-        self.set_video_and_audio(video, audio)
+        self.set_video_and_audio(video, audio);
     }
 
     /// Binds the given video and audio outputs to this output.
@@ -263,16 +275,19 @@ impl OutputRef {
     }
 
     /// Returns the total number of bytes the output has delivered.
+    #[must_use]
     pub fn total_bytes(&self) -> u64 {
         unsafe { obs_output_get_total_bytes(self.inner) }
     }
 
     /// Returns the number of frames the output has dropped.
+    #[must_use]
     pub fn frames_dropped(&self) -> u32 {
         unsafe { obs_output_get_frames_dropped(self.inner) as u32 }
     }
 
     /// Returns the number of frames the output has delivered.
+    #[must_use]
     pub fn total_frames(&self) -> u32 {
         unsafe { obs_output_get_total_frames(self.inner) as u32 }
     }
@@ -289,6 +304,7 @@ impl OutputRef {
 
     /// Returns the service currently bound to the output, or `None` if
     /// none has been set.
+    #[must_use]
     pub fn service(&self) -> Option<ServiceRef> {
         let ptr = unsafe { obs_output_get_service(self.inner) };
         ServiceRef::from_raw(ptr)
@@ -310,6 +326,7 @@ pub struct CreatableOutputContext<'a, D> {
 
 impl<'a, D> CreatableOutputContext<'a, D> {
     /// Constructs a new context wrapping the given settings object.
+    #[must_use]
     pub fn from_raw(settings: DataObj<'a>) -> Self {
         Self {
             hotkey_callbacks: vec![],

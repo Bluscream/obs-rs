@@ -1,4 +1,11 @@
-use super::{CreatableOutputContext, OutputRef, traits::*};
+use super::{
+    CreatableOutputContext, OutputRef,
+    traits::{
+        EncodedPacketOutput, GetCongestionOutput, GetConnectTimeMsOutput, GetDefaultsOutput,
+        GetDroppedFramesOutput, GetNameOutput, GetPropertiesOutput, GetTotalBytesOutput,
+        Outputable, RawAudio2Output, RawAudioOutput, RawVideoOutput, UpdateOutput,
+    },
+};
 use crate::hotkey::{Hotkey, HotkeyCallbacks};
 use crate::{data::DataObj, wrapper::PtrWrapper};
 use obs_sys_rs::{
@@ -26,7 +33,7 @@ impl<D> DataWrapper<D> {
         output: *mut obs_output_t,
         data: *mut c_void,
     ) {
-        for (name, description, func) in callbacks.into_iter() {
+        for (name, description, func) in callbacks {
             let id = obs_hotkey_register_output(
                 output,
                 name.as_ptr(),
@@ -90,13 +97,13 @@ pub unsafe extern "C" fn create<D: Outputable>(
     let pointer = Box::into_raw(wrapper);
 
     // SAFETY: `pointer` came from `Box::into_raw` and is non-null.
-    (*pointer).register_callbacks(callbacks, output, pointer as *mut c_void);
+    (*pointer).register_callbacks(callbacks, output, pointer.cast::<c_void>());
 
-    pointer as *mut c_void
+    pointer.cast::<c_void>()
 }
 
 pub unsafe extern "C" fn destroy<D>(data: *mut c_void) {
-    let wrapper: Box<DataWrapper<D>> = Box::from_raw(data as *mut DataWrapper<D>);
+    let wrapper: Box<DataWrapper<D>> = Box::from_raw(data.cast::<DataWrapper<D>>());
     drop(wrapper);
 }
 
@@ -138,15 +145,15 @@ impl_simple_fn_mut! {
 }
 
 pub unsafe extern "C" fn raw_video<D: RawVideoOutput>(data: *mut c_void, frame: *mut video_data) {
-    let wrapper = &mut *(data as *mut DataWrapper<D>);
+    let wrapper = &mut *data.cast::<DataWrapper<D>>();
     let mut ctx = crate::media::video::VideoDataOutputContext::from_raw(frame);
-    D::raw_video(&mut wrapper.data, &mut ctx)
+    D::raw_video(&mut wrapper.data, &mut ctx);
 }
 
 pub unsafe extern "C" fn raw_audio<D: RawAudioOutput>(data: *mut c_void, frame: *mut audio_data) {
-    let wrapper = &mut *(data as *mut DataWrapper<D>);
+    let wrapper = &mut *data.cast::<DataWrapper<D>>();
     let mut ctx = crate::media::audio::AudioDataOutputContext::from_raw(frame);
-    D::raw_audio(&mut wrapper.data, &mut ctx)
+    D::raw_audio(&mut wrapper.data, &mut ctx);
 }
 
 pub unsafe extern "C" fn raw_audio2<D: RawAudio2Output>(
@@ -154,22 +161,22 @@ pub unsafe extern "C" fn raw_audio2<D: RawAudio2Output>(
     idx: size_t,
     frame: *mut audio_data,
 ) {
-    let wrapper = &mut *(data as *mut DataWrapper<D>);
+    let wrapper = &mut *data.cast::<DataWrapper<D>>();
     let mut ctx = crate::media::audio::AudioDataOutputContext::from_raw(frame);
-    D::raw_audio2(&mut wrapper.data, idx, &mut ctx)
+    D::raw_audio2(&mut wrapper.data, idx, &mut ctx);
 }
 
 pub unsafe extern "C" fn encoded_packet<D: EncodedPacketOutput>(
     data: *mut c_void,
     packet: *mut encoder_packet,
 ) {
-    let wrapper = &mut *(data as *mut DataWrapper<D>);
+    let wrapper = &mut *data.cast::<DataWrapper<D>>();
     let view = crate::encoder::context::EncodedPacketView::from_raw(&*packet);
-    D::encoded_packet(&mut wrapper.data, &view)
+    D::encoded_packet(&mut wrapper.data, &view);
 }
 
 pub unsafe extern "C" fn update<D: UpdateOutput>(data: *mut c_void, settings: *mut obs_data_t) {
-    let data: &mut DataWrapper<D> = &mut *(data as *mut DataWrapper<D>);
+    let data: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
     // this is later forgotten
     let Some(mut settings) = DataObj::from_raw_unchecked(settings) else {
         log::error!("obs handed null settings to output::update; skipping");
@@ -219,7 +226,7 @@ pub unsafe extern "C" fn hotkey_callback<D>(
     hotkey: *mut obs_hotkey_t,
     pressed: bool,
 ) {
-    let wrapper: &mut DataWrapper<D> = &mut *(data as *mut DataWrapper<D>);
+    let wrapper: &mut DataWrapper<D> = &mut *data.cast::<DataWrapper<D>>();
 
     let data = &mut wrapper.data;
     let hotkey_callbacks = &mut wrapper.hotkey_callbacks;

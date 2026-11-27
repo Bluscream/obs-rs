@@ -48,6 +48,7 @@ impl LoadContext {
     /// Calling this outside of [`Module::load`] is undefined behaviour at
     /// the C level — the macro-generated entrypoint is the only correct
     /// caller.
+    #[must_use]
     pub unsafe fn new() -> LoadContext {
         LoadContext {
             __marker: PhantomData,
@@ -59,21 +60,25 @@ impl LoadContext {
     }
 
     /// Returns a fresh [`SourceInfoBuilder`] for the source type `D`.
+    #[must_use]
     pub fn create_source_builder<D: Sourceable>(&self) -> SourceInfoBuilder<D> {
         SourceInfoBuilder::new()
     }
 
     /// Returns a fresh [`OutputInfoBuilder`] for the output type `D`.
+    #[must_use]
     pub fn create_output_builder<D: Outputable>(&self) -> OutputInfoBuilder<D> {
         OutputInfoBuilder::new()
     }
 
     /// Returns a fresh [`EncoderInfoBuilder`] for the encoder type `D`.
+    #[must_use]
     pub fn create_encoder_builder<D: Encodable>(&self) -> EncoderInfoBuilder<D> {
         EncoderInfoBuilder::new()
     }
 
     /// Returns a fresh [`ServiceInfoBuilder`] for the service type `D`.
+    #[must_use]
     pub fn create_service_builder<D: Serviceable>(&self) -> ServiceInfoBuilder<D> {
         ServiceInfoBuilder::new()
     }
@@ -134,16 +139,16 @@ impl Drop for LoadContext {
     fn drop(&mut self) {
         unsafe {
             for pointer in self.sources.drain(..) {
-                drop(Box::from_raw(pointer))
+                drop(Box::from_raw(pointer));
             }
             for pointer in self.outputs.drain(..) {
-                drop(Box::from_raw(pointer))
+                drop(Box::from_raw(pointer));
             }
             for pointer in self.encoders.drain(..) {
-                drop(Box::from_raw(pointer))
+                drop(Box::from_raw(pointer));
             }
             for pointer in self.services.drain(..) {
-                drop(Box::from_raw(pointer))
+                drop(Box::from_raw(pointer));
             }
         }
     }
@@ -320,6 +325,7 @@ impl ModuleRef {
     /// The pointer is owned by OBS. Mutating the contents it points to,
     /// or retaining the pointer past the lifetime of the `ModuleRef`,
     /// is undefined behaviour at the C level.
+    #[must_use]
     pub unsafe fn get_raw(&self) -> *mut obs_module_t {
         self.raw
     }

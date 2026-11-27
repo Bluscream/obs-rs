@@ -46,6 +46,7 @@ pub enum DataType {
 
 impl DataType {
     /// Computes a `DataType` from a libobs type pair.
+    #[must_use]
     pub fn new(typ: obs_data_type, numtyp: obs_data_number_type) -> Self {
         match typ {
             obs_data_type_OBS_DATA_STRING => Self::String,
@@ -152,7 +153,7 @@ impl FromDataItem for f64 {
         Some(obs_data_item_get_double(item))
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        obs_data_set_default_double(obj, name.as_ptr(), val)
+        obs_data_set_default_double(obj, name.as_ptr(), val);
     }
 }
 
@@ -164,7 +165,7 @@ impl FromDataItem for f32 {
         Some(obs_data_item_get_double(item) as f32)
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        obs_data_set_default_double(obj, name.as_ptr(), val as f64)
+        obs_data_set_default_double(obj, name.as_ptr(), f64::from(val));
     }
 }
 
@@ -176,7 +177,7 @@ impl FromDataItem for bool {
         Some(obs_data_item_get_bool(item))
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        obs_data_set_default_bool(obj, name.as_ptr(), val)
+        obs_data_set_default_bool(obj, name.as_ptr(), val);
     }
 }
 
@@ -190,7 +191,7 @@ impl FromDataItem for DataObj<'_> {
         Self::from_raw_unchecked(obs_data_item_get_obj(item))
     }
     unsafe fn set_default_unchecked(obj: *mut obs_data_t, name: &CStr, val: Self) {
-        obs_data_set_default_obj(obj, name.as_ptr(), val.as_ptr_mut())
+        obs_data_set_default_obj(obj, name.as_ptr(), val.as_ptr_mut());
     }
 }
 
@@ -248,6 +249,7 @@ impl Default for DataObj<'_> {
 
 impl DataObj<'_> {
     /// Creates a new, empty data object.
+    #[must_use]
     pub fn new() -> Self {
         unsafe {
             let raw = obs_data_create();
@@ -291,13 +293,13 @@ impl DataObj<'_> {
     /// as the type system permits.
     pub fn get<T: FromDataItem>(&self, name: impl AsRef<CStr>) -> Option<T> {
         let name = name.as_ref();
-        let mut item_ptr = unsafe { obs_data_item_byname(self.as_ptr() as *mut _, name.as_ptr()) };
+        let mut item_ptr = unsafe { obs_data_item_byname(self.as_ptr().cast_mut(), name.as_ptr()) };
         if item_ptr.is_null() {
             return None;
         }
         // Release it immediately since it is also referenced by this object.
         unsafe {
-            obs_data_item_release(&mut item_ptr);
+            obs_data_item_release(&raw mut item_ptr);
         }
         assert!(!item_ptr.is_null()); // We should not be the last holder
 
@@ -375,6 +377,7 @@ impl DataObj<'_> {
     ///
     /// Returns `None` if libobs declines to produce a JSON
     /// representation (typically only on out-of-memory).
+    #[must_use]
     pub fn get_json(&self) -> Option<String> {
         unsafe {
             let ptr = obs_data_get_json(self.raw);
@@ -424,16 +427,19 @@ impl_ptr_wrapper!(DataArray<'_>, obs_data_array_t, @identity, obs_data_array_rel
 
 impl DataArray<'_> {
     /// Returns the number of elements in the array.
+    #[must_use]
     pub fn len(&self) -> usize {
         unsafe { obs_data_array_count(self.raw) }
     }
 
     /// Returns `true` if the array has no elements.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
 
     /// Returns the element at `index`, or `None` if out of bounds.
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<DataObj<'_>> {
         // https://github.com/obsproject/obs-studio/blob/01610d8c06edb08d0cc3155cb91b3e52e9a6473e/libobs/obs-data.c#L1395
         // os_atomic_inc_long(&data->ref);

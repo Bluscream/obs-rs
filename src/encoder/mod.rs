@@ -126,6 +126,7 @@ pub enum EncoderType {
 
 impl EncoderType {
     /// Converts to the underlying libobs enumerant.
+    #[must_use]
     pub fn as_raw(self) -> obs_encoder_type {
         match self {
             EncoderType::Audio => obs_encoder_type_OBS_ENCODER_AUDIO,
@@ -242,6 +243,7 @@ impl EncoderRef {
     /// Returns the kind and codec of the registered encoder type `id`, or
     /// `None` if no such type is registered.
     #[allow(non_upper_case_globals)]
+    #[must_use]
     pub fn registered_type(id: &CStr) -> Option<(EncoderType, CString)> {
         // obs_get_encoder_type reports audio for unknown ids; the codec
         // lookup is what distinguishes a registered type.
@@ -275,12 +277,13 @@ impl EncoderRef {
     }
 
     /// Returns the sample rate in Hz (audio encoders only).
+    #[must_use]
     pub fn sample_rate(&self) -> u32 {
         unsafe { obs_encoder_get_sample_rate(self.inner) }
     }
 
     /// Borrows the codec extradata (e.g. H.264 SPS/PPS or the AAC
-    /// AudioSpecificConfig), or returns `None` if the encoder reports none.
+    /// `AudioSpecificConfig`), or returns `None` if the encoder reports none.
     ///
     /// # Safety
     ///
@@ -289,10 +292,11 @@ impl EncoderRef {
     /// initialized, and no other party may shut down, reinitialize, update
     /// or destroy it — including by stopping the last output that uses
     /// it — while the returned slice is alive.
+    #[must_use]
     pub unsafe fn extra_data(&self) -> Option<&[u8]> {
         let mut data = null_mut();
         let mut size = 0;
-        if !unsafe { obs_encoder_get_extra_data(self.inner, &mut data, &mut size) }
+        if !unsafe { obs_encoder_get_extra_data(self.inner, &raw mut data, &raw mut size) }
             || data.is_null()
         {
             return None;
@@ -322,17 +326,20 @@ impl EncoderRef {
     }
 
     /// Returns the output width in pixels (video encoders only).
+    #[must_use]
     pub fn width(&self) -> u32 {
         unsafe { obs_encoder_get_width(self.inner) }
     }
 
     /// Returns the output height in pixels (video encoders only).
+    #[must_use]
     pub fn height(&self) -> u32 {
         unsafe { obs_encoder_get_height(self.inner) }
     }
 
     /// Returns the video output this encoder is bound to, or `None` if it
     /// has not been associated with one. Only meaningful for video encoders.
+    #[must_use]
     pub fn video(&self) -> Option<VideoRef> {
         let ptr = unsafe { obs_sys_rs::obs_encoder_video(self.inner) };
         if ptr.is_null() {
@@ -344,6 +351,7 @@ impl EncoderRef {
 
     /// Returns the audio output this encoder is bound to, or `None` if it
     /// has not been associated with one. Only meaningful for audio encoders.
+    #[must_use]
     pub fn audio(&self) -> Option<AudioRef> {
         let ptr = unsafe { obs_sys_rs::obs_encoder_audio(self.inner) };
         if ptr.is_null() {
@@ -374,6 +382,7 @@ impl EncoderInfo {
     /// later reclaim it via `Box::from_raw`. In normal use this is performed
     /// by [`LoadContext`](crate::module::LoadContext) at module unload; only
     /// call this directly if you are managing registration yourself.
+    #[must_use]
     pub unsafe fn into_raw(self) -> *mut obs_encoder_info {
         Box::into_raw(self.info)
     }
@@ -416,6 +425,7 @@ impl<D: Encodable> EncoderInfoBuilder<D> {
     /// Sets the capability flags advertised to OBS.
     ///
     /// Compose multiple [`EncoderCap`] values with `|`.
+    #[must_use]
     pub fn with_caps(mut self, caps: BitFlags<EncoderCap>) -> Self {
         self.info.caps = caps.bits();
         self
@@ -431,6 +441,7 @@ impl<D: Encodable> EncoderInfoBuilder<D> {
     /// [`enable_encode_texture`](Self::enable_encode_texture) is required),
     /// or if an audio encoder has not enabled
     /// [`enable_get_frame_size`](Self::enable_get_frame_size).
+    #[must_use]
     pub fn build(self) -> EncoderInfo {
         // Sanity: every encoder must produce packets via *some* encode path.
         debug_assert!(

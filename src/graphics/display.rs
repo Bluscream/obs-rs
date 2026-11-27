@@ -46,6 +46,7 @@ impl Color {
     pub const BLUE: Color = Color::new(0, 0, 255, 255);
 
     /// Constructs a color from raw 8-bit per-channel components.
+    #[must_use]
     pub const fn new(r: u8, g: u8, b: u8, a: u8) -> Self {
         Color { r, g, b, a }
     }
@@ -57,6 +58,7 @@ impl Color {
     ///
     /// Panics if `format` is anything other than
     /// [`GraphicsColorFormat::RGBA`] or [`GraphicsColorFormat::BGRA`].
+    #[must_use]
     pub fn as_format(self, format: GraphicsColorFormat) -> u32 {
         match format {
             GraphicsColorFormat::RGBA => self.as_rgba(),
@@ -66,11 +68,13 @@ impl Color {
     }
 
     /// Encodes the color as a packed RGBA `u32`.
+    #[must_use]
     pub fn as_rgba(self) -> u32 {
         u32::from_ne_bytes([self.r, self.g, self.b, self.a])
     }
 
     /// Encodes the color as a packed BGRA `u32`.
+    #[must_use]
     pub fn as_bgra(self) -> u32 {
         u32::from_ne_bytes([self.b, self.g, self.r, self.a])
     }
@@ -78,10 +82,11 @@ impl Color {
     /// Converts the color from sRGB nonlinear to sRGB linear space.
     ///
     /// Mirrors libobs's `gs_float3_srgb_nonlinear_to_linear`.
+    #[must_use]
     pub fn srgb_nonlinear_to_linear(self) -> Self {
-        let r = srgb_nonlinear_to_linear(self.r as f32 / 255.0);
-        let g = srgb_nonlinear_to_linear(self.g as f32 / 255.0);
-        let b = srgb_nonlinear_to_linear(self.b as f32 / 255.0);
+        let r = srgb_nonlinear_to_linear(f32::from(self.r) / 255.0);
+        let g = srgb_nonlinear_to_linear(f32::from(self.g) / 255.0);
+        let b = srgb_nonlinear_to_linear(f32::from(self.b) / 255.0);
         Color {
             r: (r * 255.0) as u8,
             g: (g * 255.0) as u8,
@@ -91,10 +96,11 @@ impl Color {
     }
 
     /// Converts the color from sRGB linear to sRGB nonlinear space.
+    #[must_use]
     pub fn srgb_linear_to_nonlinear(self) -> Self {
-        let r = srgb_linear_to_nonlinear(self.r as f32 / 255.0);
-        let g = srgb_linear_to_nonlinear(self.g as f32 / 255.0);
-        let b = srgb_linear_to_nonlinear(self.b as f32 / 255.0);
+        let r = srgb_linear_to_nonlinear(f32::from(self.r) / 255.0);
+        let g = srgb_linear_to_nonlinear(f32::from(self.g) / 255.0);
+        let b = srgb_linear_to_nonlinear(f32::from(self.b) / 255.0);
         Color {
             r: (r * 255.0) as u8,
             g: (g * 255.0) as u8,
@@ -117,6 +123,7 @@ impl_ptr_wrapper!(@ptr: inner, DisplayRef, obs_display_t, @identity, obs_display
 
 impl DisplayRef {
     /// Returns whether the display is currently enabled (rendering).
+    #[must_use]
     pub fn enabled(&self) -> bool {
         unsafe { obs_display_enabled(self.inner) }
     }
@@ -127,10 +134,11 @@ impl DisplayRef {
     }
 
     /// Returns the display's `(width, height)` in pixels.
+    #[must_use]
     pub fn size(&self) -> (u32, u32) {
         let mut cx = 0;
         let mut cy = 0;
-        unsafe { obs_display_size(self.inner, &mut cx, &mut cy) }
+        unsafe { obs_display_size(self.inner, &raw mut cx, &raw mut cy) }
         (cx, cy)
     }
 
@@ -157,13 +165,18 @@ impl DisplayRef {
         // clippy: #[deny(clippy::fn_address_comparisons)]
         let callback: unsafe extern "C" fn(*mut std::ffi::c_void, u32, u32) = draw_callback::<S>;
         unsafe {
-            obs_display_add_draw_callback(self.inner, Some(callback), data as *mut std::ffi::c_void)
+            obs_display_add_draw_callback(
+                self.inner,
+                Some(callback),
+                data.cast::<std::ffi::c_void>(),
+            );
         }
         DrawCallbackId::new(data, callback as *const _, self)
     }
 
     /// Removes a previously-registered draw callback and returns the
     /// owned callback value.
+    #[must_use]
     pub fn remove_draw_callback<S: DrawCallback>(&self, data: DrawCallbackId<S>) -> S {
         data.take(self)
     }
@@ -236,6 +249,7 @@ impl<'a, S> DrawCallbackId<'a, S> {
     ///
     /// Panics if `display` is not the same display the callback was
     /// registered on.
+    #[must_use]
     pub fn take(self, display: &DisplayRef) -> S {
         assert_eq!(self.display, display.inner);
         let ptr = self.data;
@@ -246,8 +260,8 @@ impl<'a, S> DrawCallbackId<'a, S> {
                     *const std::ffi::c_void,
                     unsafe extern "C" fn(*mut std::ffi::c_void, u32, u32),
                 >(self.callback)),
-                ptr as *mut std::ffi::c_void,
-            )
+                ptr.cast::<std::ffi::c_void>(),
+            );
         }
         std::mem::forget(self);
         unsafe { *Box::from_raw(ptr) }
@@ -264,7 +278,7 @@ impl<'a, S> DrawCallbackId<'a, S> {
     }
 }
 
-impl<'a, S> Drop for DrawCallbackId<'a, S> {
+impl<S> Drop for DrawCallbackId<'_, S> {
     fn drop(&mut self) {
         unsafe {
             // we don't check validity of the display here
@@ -274,7 +288,7 @@ impl<'a, S> Drop for DrawCallbackId<'a, S> {
                     *const std::ffi::c_void,
                     unsafe extern "C" fn(*mut std::ffi::c_void, u32, u32),
                 >(self.callback)),
-                self.data as *mut std::ffi::c_void,
+                self.data.cast::<std::ffi::c_void>(),
             );
             drop(Box::from_raw(self.data));
         }

@@ -9,7 +9,10 @@ use crate::wrapper::PtrWrapper;
 
 use super::EncoderRef;
 use super::context::{CreatableEncoderContext, EncodeStatus, EncoderFrame, EncoderPacket};
-use super::traits::*;
+use super::traits::{
+    Encodable, EncodeEncoder, EncodeTextureEncoder, GetDefaultsEncoder, GetExtraDataEncoder,
+    GetFrameSizeEncoder, GetNameEncoder, GetPropertiesEncoder, GetSeiDataEncoder, UpdateEncoder,
+};
 
 /// Per-instance state we attach to each encoder. Holds the user's encoder
 /// data plus a buffer we point `encoder_packet.data` at across calls.
@@ -69,11 +72,11 @@ pub unsafe extern "C" fn create<D: Encodable>(
     };
     forget(ctx.settings);
     let wrapper = Box::new(EncoderWrapper::new(data));
-    Box::into_raw(wrapper) as *mut c_void
+    Box::into_raw(wrapper).cast::<c_void>()
 }
 
 pub unsafe extern "C" fn destroy<D>(data: *mut c_void) {
-    let _: Box<EncoderWrapper<D>> = Box::from_raw(data as *mut EncoderWrapper<D>);
+    let _: Box<EncoderWrapper<D>> = Box::from_raw(data.cast::<EncoderWrapper<D>>());
 }
 
 pub unsafe extern "C" fn encode<D: EncodeEncoder>(
@@ -82,7 +85,7 @@ pub unsafe extern "C" fn encode<D: EncodeEncoder>(
     packet: *mut encoder_packet,
     received_packet: *mut bool,
 ) -> bool {
-    let wrapper = &mut *(data as *mut EncoderWrapper<D>);
+    let wrapper = &mut *data.cast::<EncoderWrapper<D>>();
     let frame_ref = EncoderFrame::from_raw(&*frame);
     let pkt_raw = &mut *packet;
     let mut pkt = EncoderPacket {
@@ -103,7 +106,7 @@ pub unsafe extern "C" fn encode<D: EncodeEncoder>(
             true
         }
         Err(e) => {
-            log::error!("encoder::encode failed: {}", e);
+            log::error!("encoder::encode failed: {e}");
             *received_packet = false;
             false
         }
@@ -119,7 +122,7 @@ pub unsafe extern "C" fn encode_texture<D: EncodeTextureEncoder>(
     packet: *mut encoder_packet,
     received_packet: *mut bool,
 ) -> bool {
-    let wrapper = &mut *(data as *mut EncoderWrapper<D>);
+    let wrapper = &mut *data.cast::<EncoderWrapper<D>>();
     let pkt_raw = &mut *packet;
     let mut pkt = EncoderPacket {
         raw: pkt_raw,
@@ -145,7 +148,7 @@ pub unsafe extern "C" fn encode_texture<D: EncodeTextureEncoder>(
             true
         }
         Err(e) => {
-            log::error!("encoder::encode_texture failed: {}", e);
+            log::error!("encoder::encode_texture failed: {e}");
             *received_packet = false;
             false
         }
@@ -156,7 +159,7 @@ pub unsafe extern "C" fn update<D: UpdateEncoder>(
     data: *mut c_void,
     settings: *mut obs_data_t,
 ) -> bool {
-    let wrapper = &mut *(data as *mut EncoderWrapper<D>);
+    let wrapper = &mut *data.cast::<EncoderWrapper<D>>();
     let Some(mut settings) = DataObj::from_raw_unchecked(settings) else {
         log::error!("obs handed null settings to encoder::update; skipping");
         return false;
@@ -187,7 +190,7 @@ pub unsafe extern "C" fn get_extra_data<D: GetExtraDataEncoder>(
     extra_data: *mut *mut u8,
     size: *mut usize,
 ) -> bool {
-    let wrapper = &mut *(data as *mut EncoderWrapper<D>);
+    let wrapper = &mut *data.cast::<EncoderWrapper<D>>();
     wrapper.extra_data.clear();
     if D::get_extra_data(&mut wrapper.data, &mut wrapper.extra_data) {
         *extra_data = wrapper.extra_data.as_mut_ptr();
@@ -203,7 +206,7 @@ pub unsafe extern "C" fn get_sei_data<D: GetSeiDataEncoder>(
     sei_data: *mut *mut u8,
     size: *mut usize,
 ) -> bool {
-    let wrapper = &mut *(data as *mut EncoderWrapper<D>);
+    let wrapper = &mut *data.cast::<EncoderWrapper<D>>();
     wrapper.sei_data.clear();
     if D::get_sei_data(&mut wrapper.data, &mut wrapper.sei_data) {
         *sei_data = wrapper.sei_data.as_mut_ptr();

@@ -21,6 +21,7 @@ impl AudioDataContext {
     }
 
     /// Returns the number of audio frames in the buffer.
+    #[must_use]
     pub fn frames(&self) -> usize {
         unsafe {
             self.pointer
@@ -31,6 +32,7 @@ impl AudioDataContext {
     }
 
     /// Returns the number of channels in the buffer.
+    #[must_use]
     pub fn channels(&self) -> usize {
         unsafe {
             self.pointer
@@ -56,7 +58,7 @@ impl AudioDataContext {
             let frames = self.pointer.as_ref()?.frames;
 
             Some(core::slice::from_raw_parts_mut(
-                data[channel] as *mut f32,
+                data[channel].cast::<f32>(),
                 frames as usize,
             ))
         }
@@ -81,16 +83,19 @@ impl AudioDataOutputContext {
     }
 
     /// Returns a raw pointer to plane `idx`.
+    #[must_use]
     pub fn data_buffer(&self, idx: usize) -> *mut u8 {
         unsafe { (*self.pointer).data[idx] }
     }
 
     /// Returns the number of audio frames in the buffer.
+    #[must_use]
     pub fn frames(&self) -> u32 {
         unsafe { (*self.pointer).frames }
     }
 
     /// Returns the buffer's presentation timestamp, in nanoseconds.
+    #[must_use]
     pub fn timestamp(&self) -> u64 {
         unsafe { (*self.pointer).timestamp }
     }
@@ -126,6 +131,7 @@ impl AudioRef {
     ///
     /// The handle is borrowed from libobs and is invalidated by an audio
     /// reset or shutdown; it must not be used after either.
+    #[must_use]
     pub fn main() -> Option<Self> {
         let pointer = unsafe { obs_get_audio() };
         (!pointer.is_null()).then_some(Self { pointer })
@@ -133,12 +139,14 @@ impl AudioRef {
 
     /// Returns the core audio settings (`obs_get_audio_info`), or `None`
     /// if audio is not initialized.
+    #[must_use]
     pub fn main_info() -> Option<obs_audio_info> {
         let mut info = obs_audio_info::default();
-        unsafe { obs_get_audio_info(&mut info) }.then_some(info)
+        unsafe { obs_get_audio_info(&raw mut info) }.then_some(info)
     }
 
     /// Returns a snapshot of the audio output's configuration.
+    #[must_use]
     pub fn info(&self) -> AudioInfo {
         AudioInfo {
             sample_rate: self.sample_rate(),
@@ -147,11 +155,13 @@ impl AudioRef {
     }
 
     /// Returns the sample rate, in Hz.
+    #[must_use]
     pub fn sample_rate(&self) -> usize {
         unsafe { audio_output_get_sample_rate(self.pointer) as usize }
     }
 
     /// Returns the number of audio channels.
+    #[must_use]
     pub fn channels(&self) -> usize {
         unsafe { audio_output_get_channels(self.pointer) }
     }

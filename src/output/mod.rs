@@ -63,6 +63,7 @@ impl OutputInfo {
     /// Transfers ownership of the heap allocation to the caller, which must
     /// later reclaim it via `Box::from_raw`. In normal use this is performed
     /// by [`LoadContext`](crate::module::LoadContext) at module unload.
+    #[must_use]
     pub unsafe fn into_raw(self) -> *mut obs_output_info {
         Box::into_raw(self.info)
     }
@@ -121,6 +122,7 @@ impl<D: Outputable> OutputInfoBuilder<D> {
     /// [`enable_raw_audio2`](Self::enable_raw_audio2) implies multi-track.
     ///
     /// [`LoadContext::register_output`]: crate::module::LoadContext::register_output
+    #[must_use]
     pub fn build(mut self) -> OutputInfo {
         // see libobs/obs-module.c:obs_register_output_s
         if self.info.encoded_packet.is_some() {

@@ -50,10 +50,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             event_count += 1;
             match event {
                 InputEvent::KeyPress(key) => {
-                    println!(
-                        "[{}] Key PRESSED:  code={} (0x{:04X})",
-                        event_count, key, key
-                    );
+                    println!("[{event_count}] Key PRESSED:  code={key} (0x{key:04X})");
 
                     match key {
                         1 => println!("\t\t -> ESC"),
@@ -65,10 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 }
                 InputEvent::KeyRelease(key) => {
-                    println!(
-                        "[{}] Key RELEASED: code={} (0x{:04X})",
-                        event_count, key, key
-                    );
+                    println!("[{event_count}] Key RELEASED: code={key} (0x{key:04X})");
                 }
                 _ => {}
             }
@@ -82,7 +76,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     println!("\n=== Summary ===");
-    println!("Total events captured: {}", event_count);
+    println!("Total events captured: {event_count}");
     println!("Input capture stopped.");
 
     Ok(())

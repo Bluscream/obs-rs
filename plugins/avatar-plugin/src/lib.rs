@@ -1,4 +1,13 @@
-use obs_rs::{obs_register_module, obs_sys_rs, prelude::*, properties::*, source::*};
+use obs_rs::{
+    obs_register_module, obs_sys_rs,
+    prelude::*,
+    properties::{NumberProp, PathProp, PathType, Properties, TextProp, TextType},
+    source::{
+        CreateError, GetHeightSource, GetNameSource, GetPropertiesSource, GetWidthSource,
+        KeyClickSource, MouseButton, MouseClickSource, MouseMoveSource, SourceRef, SourceType,
+        Sourceable, UpdateSource, VideoRenderSource, VideoTickSource,
+    },
+};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::ffi::CStr;
@@ -26,8 +35,8 @@ impl TextureCache {
         }
     }
 
-    /// Получить текстуру или создать новую из ImageData
-    /// Должно вызываться только в графическом контексте (video_render)
+    /// Получить текстуру или создать новую из `ImageData`
+    /// Должно вызываться только в графическом контексте (`video_render`)
     fn get_or_create(&mut self, image: &ImageData) -> Option<*mut obs_sys_rs::gs_texture_t> {
         if !self.textures.contains_key(&image.path) {
             unsafe {
@@ -39,7 +48,7 @@ impl TextureCache {
                     image.height,
                     obs_sys_rs::gs_color_format_GS_RGBA,
                     1,
-                    &mut data_ptr_ptr as *mut *const u8,
+                    &raw mut data_ptr_ptr,
                     0,
                 );
 
@@ -105,7 +114,7 @@ struct AvatarSource {
     /// Порог для определения речи
     speech_threshold: f32,
 
-    /// Path to avatar_config.json
+    /// Path to `avatar_config.json`
     avatar_path: PathBuf,
 
     /// Ширина и высота canvas
@@ -133,10 +142,10 @@ impl Sourceable for AvatarSource {
         let settings = &create.settings;
 
         // Получаем путь к директории аватара
-        let avatar_path = settings
-            .get::<Cow<'_, str>>(c"avatar_path")
-            .map(|s| PathBuf::from(s.as_ref()))
-            .unwrap_or_else(|| PathBuf::from("./assets/bongo_cat"));
+        let avatar_path = settings.get::<Cow<'_, str>>(c"avatar_path").map_or_else(
+            || PathBuf::from("./assets/bongo_cat"),
+            |s| PathBuf::from(s.as_ref()),
+        );
 
         println!("Avatar path: {}", avatar_path.display());
         let width = settings.get(c"width").unwrap_or(1280);
@@ -145,8 +154,7 @@ impl Sourceable for AvatarSource {
 
         let current_mode = settings
             .get::<Cow<'_, str>>(c"mode")
-            .map(|s| s.to_string())
-            .unwrap_or_else(|| "keyboard".to_string());
+            .map_or_else(|| "keyboard".to_string(), |s| s.to_string());
 
         // Загружаем аватар из конфиг-файла
         let avatar = if avatar_path.is_file() {
@@ -161,9 +169,9 @@ impl Sourceable for AvatarSource {
 
                     // Детальная информация о текущем режиме
                     if let Some(mode) = av.get_mode(&current_mode) {
-                        println!("\n  Current mode '{}' details:", current_mode);
+                        println!("\n  Current mode '{current_mode}' details:");
                         let current_face: Option<String> = None; // This variable is not used elsewhere, so it's fine to define it here.
-                        println!("    Current face: {:?}", current_face);
+                        println!("    Current face: {current_face:?}");
                         println!("    Background: {}", mode.background.is_some());
                         println!("    Cat background: {}", mode.cat_background.is_some());
                         println!("    Left hand: {}", mode.left_hand.is_some());
@@ -178,17 +186,17 @@ impl Sourceable for AvatarSource {
                         }
                         println!("    Key images: {} keys", mode.key_images.len());
                         for key in mode.key_images.keys() {
-                            println!("      - {}", key);
+                            println!("      - {key}");
                         }
                     } else {
-                        eprintln!("  ✗ WARNING: Current mode '{}' not found!", current_mode);
+                        eprintln!("  ✗ WARNING: Current mode '{current_mode}' not found!");
                         eprintln!("     Available modes: {:?}", av.available_modes);
                     }
 
                     Some(av)
                 }
                 Err(e) => {
-                    eprintln!("✗ Failed to load avatar from config: {:?}", e);
+                    eprintln!("✗ Failed to load avatar from config: {e:?}");
                     None
                 }
             }
@@ -202,7 +210,7 @@ impl Sourceable for AvatarSource {
                     Some(av)
                 }
                 Err(e) => {
-                    eprintln!("✗ Failed to load avatar from directory: {:?}", e);
+                    eprintln!("✗ Failed to load avatar from directory: {e:?}");
                     None
                 }
             }
@@ -215,7 +223,7 @@ impl Sourceable for AvatarSource {
         };
 
         if avatar.is_none() {
-            eprintln!("Failed to load avatar from: {:?}", avatar_path);
+            eprintln!("Failed to load avatar from: {avatar_path:?}");
         }
 
         Ok(Self {
@@ -243,7 +251,7 @@ impl Sourceable for AvatarSource {
                         Some(capture)
                     }
                     Err(e) => {
-                        eprintln!("✗ Failed to initialize input capture: {:?}", e);
+                        eprintln!("✗ Failed to initialize input capture: {e:?}");
                         None
                     }
                 }
@@ -343,7 +351,7 @@ impl UpdateSource for AvatarSource {
                 };
 
                 if self.avatar.is_none() {
-                    eprintln!("Failed to reload avatar from: {:?}", new_path);
+                    eprintln!("Failed to reload avatar from: {new_path:?}");
                 }
             }
         }
@@ -376,7 +384,7 @@ impl VideoTickSource for AvatarSource {
             for event in events {
                 match event {
                     input_capture::InputEvent::KeyPress(key) => {
-                        println!("🎹 Key PRESSED: {} (0x{:04X})", key, key);
+                        println!("🎹 Key PRESSED: {key} (0x{key:04X})");
                         self.pressed_keys.insert(key.to_string());
 
                         // Показываем распространенные клавиши
@@ -390,7 +398,7 @@ impl VideoTickSource for AvatarSource {
                         }
                     }
                     input_capture::InputEvent::KeyRelease(key) => {
-                        println!("🎹 Key RELEASED: {} (0x{:04X})", key, key);
+                        println!("🎹 Key RELEASED: {key} (0x{key:04X})");
                         self.pressed_keys.remove(&key.to_string());
                     }
                     // if !running.load(Ordering::Relaxed) {
@@ -442,8 +450,8 @@ impl VideoRenderSource for AvatarSource {
             std::sync::atomic::AtomicBool::new(true);
         if FIRST_RENDER.load(std::sync::atomic::Ordering::Relaxed) {
             println!("\n=== AVATAR RENDERING ===");
-            println!("Mode: {}", current_mode);
-            println!("Face: {:?}", current_face);
+            println!("Mode: {current_mode}");
+            println!("Face: {current_face:?}");
             println!("Has background: {}", mode.background.is_some());
             println!("Has cat_background: {}", mode.cat_background.is_some());
             println!("Has left_hand: {}", mode.left_hand.is_some());
@@ -563,7 +571,7 @@ impl VideoRenderSource for AvatarSource {
         static FRAME_COUNT: AtomicUsize = AtomicUsize::new(0);
         let frame = FRAME_COUNT.fetch_add(1, Ordering::Relaxed);
         if frame.is_multiple_of(300) {
-            println!("✓ Rendered frame {}", frame);
+            println!("✓ Rendered frame {frame}");
         }
     }
 }
@@ -600,7 +608,7 @@ impl KeyClickSource for AvatarSource {
             if let Some(fid) = face_id {
                 // Проверяем существует ли такое лицо
                 if avatar.face_images.contains_key(fid) {
-                    println!("Switching to face: {}", fid);
+                    println!("Switching to face: {fid}");
                     self.current_face = Some(fid.to_string());
                 }
             } else if key_str == "0" || key_str == "escape" {

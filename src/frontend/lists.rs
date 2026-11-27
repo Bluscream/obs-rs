@@ -25,6 +25,7 @@ use crate::source::SourceRef;
 use crate::wrapper::PtrWrapper;
 
 /// Names of every scene in the active scene collection.
+#[must_use]
 pub fn scene_names() -> Vec<String> {
     unsafe { take_string_array(obs_frontend_get_scene_names()) }
 }
@@ -33,21 +34,25 @@ pub fn scene_names() -> Vec<String> {
 ///
 /// Equivalent to `obs_frontend_get_scenes`, but each element is owned and
 /// the underlying darray is freed before this returns.
+#[must_use]
 pub fn scenes() -> Vec<SourceRef> {
     unsafe { drain_source_list(|list| obs_frontend_get_scenes(list)) }
 }
 
 /// Every available transition source.
+#[must_use]
 pub fn transitions() -> Vec<SourceRef> {
     unsafe { drain_source_list(|list| obs_frontend_get_transitions(list)) }
 }
 
 /// All scene-collection names known to OBS.
+#[must_use]
 pub fn scene_collections() -> Vec<String> {
     unsafe { take_string_array(obs_frontend_get_scene_collections()) }
 }
 
 /// All profile names known to OBS.
+#[must_use]
 pub fn profiles() -> Vec<String> {
     unsafe { take_string_array(obs_frontend_get_profiles()) }
 }
@@ -83,7 +88,7 @@ pub(crate) unsafe fn take_string_array(ptr: *mut *mut c_char) -> Vec<String> {
             out.push(s);
             p = p.add(1);
         }
-        bfree(ptr as *mut c_void);
+        bfree(ptr.cast::<c_void>());
     }
     out
 }
@@ -103,7 +108,7 @@ where
     F: FnOnce(*mut obs_frontend_source_list),
 {
     let mut list = obs_frontend_source_list::default();
-    fill(&mut list);
+    fill(&raw mut list);
     let inner = unsafe { list.sources.__bindgen_anon_1 };
     let mut out = Vec::with_capacity(inner.num);
     for i in 0..inner.num {
@@ -113,7 +118,7 @@ where
         }
     }
     if !inner.array.is_null() {
-        unsafe { bfree(inner.array as *mut c_void) };
+        unsafe { bfree(inner.array.cast::<c_void>()) };
     }
     out
 }

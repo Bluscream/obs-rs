@@ -167,29 +167,27 @@ fn main() {
     let submodule = submodule_dir(major);
 
     let header_version = read_header_version(&submodule);
-    if header_version.major != major {
-        panic!(
-            "obs-sys-rs: feature obs-{major} is enabled but {}/libobs/obs-config.h reports \
-             OBS {}.{}.{}. The submodule is checked out at the wrong tag — fix with: \
-             git -C {} checkout <tag-in-the-{major}.x.y-line>",
-            submodule.display(),
-            header_version.major,
-            header_version.minor,
-            header_version.patch,
-            submodule.display(),
-        );
-    }
+    assert!(
+        header_version.major == major,
+        "obs-sys-rs: feature obs-{major} is enabled but {}/libobs/obs-config.h reports \
+         OBS {}.{}.{}. The submodule is checked out at the wrong tag — fix with: \
+         git -C {} checkout <tag-in-the-{major}.x.y-line>",
+        submodule.display(),
+        header_version.major,
+        header_version.minor,
+        header_version.patch,
+        submodule.display(),
+    );
 
     if let Some(linked_major) = detect_linked_obs_major() {
-        if linked_major != major {
-            panic!(
-                "obs-sys-rs: feature obs-{major} is enabled but the linked libobs reports major \
-                 version {linked_major}. Either switch features (--no-default-features --features \
-                 obs-{linked_major}) or enter the matching dev shell (nix develop \
-                 .#obs-v{linked_major}). To override the detected value set \
-                 OBS_LIBRARY_MAJOR_VER=<major>."
-            );
-        }
+        assert!(
+            linked_major == major,
+            "obs-sys-rs: feature obs-{major} is enabled but the linked libobs reports major \
+             version {linked_major}. Either switch features (--no-default-features --features \
+             obs-{linked_major}) or enter the matching dev shell (nix develop \
+             .#obs-v{linked_major}). To override the detected value set \
+             OBS_LIBRARY_MAJOR_VER=<major>."
+        );
     } else {
         println!(
             "cargo:warning=obs-sys-rs: could not determine linked libobs major version; \
@@ -340,19 +338,19 @@ fn main() {
         }
 
         Err(e) => {
-            if env::var("DONT_USE_GENERATED_BINDINGS").is_ok() {
-                panic!("Failed to generate headers with bindgen: {}", e);
-            }
+            assert!(
+                !env::var("DONT_USE_GENERATED_BINDINGS").is_ok(),
+                "Failed to generate headers with bindgen: {e}"
+            );
 
-            if major != *SUPPORTED_MAJORS.last().unwrap() {
-                panic!(
-                    "obs-sys-rs: bindgen failed for obs-{major} and the pre-generated fallback only \
-                     covers obs-{}. Initialize the submodule (git submodule update --init {}) \
-                     and ensure libclang is available. Original error: {e}",
-                    SUPPORTED_MAJORS.last().unwrap(),
-                    submodule.display(),
-                );
-            }
+            assert!(
+                major == *SUPPORTED_MAJORS.last().unwrap(),
+                "obs-sys-rs: bindgen failed for obs-{major} and the pre-generated fallback only \
+                 covers obs-{}. Initialize the submodule (git submodule update --init {}) \
+                 and ensure libclang is available. Original error: {e}",
+                SUPPORTED_MAJORS.last().unwrap(),
+                submodule.display(),
+            );
 
             println!("cargo:warning=Could not find obs headers - using pre-compiled.");
             println!("cargo:warning=This could result in a library that doesn't work.");

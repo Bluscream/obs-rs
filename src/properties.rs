@@ -91,6 +91,7 @@ impl Default for Properties {
 
 impl Properties {
     /// Creates a new, empty property tree.
+    #[must_use]
     pub fn new() -> Self {
         unsafe {
             let ptr = obs_properties_create();
@@ -295,6 +296,7 @@ pub struct NumberProp<T> {
 impl<T: PrimInt> NumberProp<T> {
     /// Creates a new integer property covering the full range of `T`,
     /// with a step of 1.
+    #[must_use]
     pub fn new_int() -> Self {
         Self {
             min: T::min_value(),
@@ -333,7 +335,7 @@ impl<T: Num + Bounded + Copy> NumberProp<T> {
     /// subtracting the current step, so the result depends on the step
     /// configured at the time of this call.
     pub fn with_range<R: RangeBounds<T>>(mut self, range: R) -> Self {
-        use std::ops::Bound::*;
+        use std::ops::Bound::{Excluded, Included};
         self.min = match range.start_bound() {
             Included(min) => *min,
             Excluded(min) => *min + self.step,
@@ -435,6 +437,7 @@ pub struct TextProp {
 
 impl TextProp {
     /// Creates a text property of the given `typ`.
+    #[must_use]
     pub fn new(typ: TextType) -> Self {
         Self { typ }
     }
@@ -489,6 +492,7 @@ pub struct PathProp {
 
 impl PathProp {
     /// Creates a new path property of the given `typ`.
+    #[must_use]
     pub fn new(typ: PathType) -> Self {
         Self {
             typ,
@@ -534,6 +538,7 @@ pub struct EditableListProp {
 
 impl EditableListProp {
     /// Creates a new editable-list property of the given `typ`.
+    #[must_use]
     pub fn new(typ: EditableListType) -> Self {
         Self {
             typ,

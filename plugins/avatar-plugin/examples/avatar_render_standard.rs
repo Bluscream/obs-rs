@@ -121,7 +121,7 @@ impl<'a> KeyPressAnimationRenderer<'a> {
     }
 }
 
-impl<'a> TextureRenderer for KeyPressAnimationRenderer<'a> {
+impl TextureRenderer for KeyPressAnimationRenderer<'_> {
     fn render(&self, texture: &Texture2D, position: Vec2) {
         let tex_to_draw = match self.hand_state {
             HandState::Up => texture,
@@ -155,7 +155,7 @@ async fn main() {
     let avatar = match Avatar::load_from_config(avatar_path) {
         Ok(av) => av,
         Err(e) => {
-            eprintln!("Failed to load avatar from {:?}: {:?}", avatar_path, e);
+            eprintln!("Failed to load avatar from {avatar_path:?}: {e:?}");
             return;
         }
     };
@@ -207,7 +207,7 @@ async fn main() {
             println!("✓ Loaded fallback Live2D texture for right hand");
             right_hand_tex = Some(load_texture_from_image_data(&image_data));
         } else {
-            println!("! Could not load fallback texture: {}", model_texture_path);
+            println!("! Could not load fallback texture: {model_texture_path}");
         }
     }
     let face_tex = avatar
@@ -238,7 +238,7 @@ async fn main() {
             Some(capture)
         }
         Err(e) => {
-            eprintln!("✗ Failed to initialize input capture: {:?}", e);
+            eprintln!("✗ Failed to initialize input capture: {e:?}");
             eprintln!("  Continuing without input capture");
             None
         }
@@ -313,14 +313,14 @@ async fn main() {
                 match event {
                     InputEvent::KeyPress(code) => {
                         pressed_keys.insert(code);
-                        last_events.push(format!("Press {:#}", code));
+                        last_events.push(format!("Press {code:#}"));
                         if last_events.len() > 10 {
                             last_events.remove(0);
                         }
                     }
                     InputEvent::KeyRelease(code) => {
                         pressed_keys.remove(&code);
-                        last_events.push(format!("Release {:#}", code));
+                        last_events.push(format!("Release {code:#}"));
                         if last_events.len() > 10 {
                             last_events.remove(0);
                         }
@@ -379,15 +379,7 @@ async fn main() {
 
         // Right hand - with key press animation OR manual deformation
         if let Some(ref tex) = right_hand_tex {
-            if !right_hand_key_frames.is_empty() {
-                // Keyboard mode / Legacy with key frames
-                let renderer = KeyPressAnimationRenderer::new(
-                    right_hand_state,
-                    Some(&right_hand_key_frames),
-                    right_hand_pressed_key,
-                );
-                renderer.render(tex, Vec2::ZERO);
-            } else {
+            if right_hand_key_frames.is_empty() {
                 // Standard mode (Live2D fallback) - Follow mouse
                 // We assume the texture is roughly 512x512.
                 // Let's place the shoulder at (700, 400) and pivot at (50, 50) of the texture.
@@ -404,6 +396,14 @@ async fn main() {
                     hand_pos,
                     Vec2::new(mouse_pos.0, mouse_pos.1),
                     source_rect,
+                );
+                renderer.render(tex, Vec2::ZERO);
+            } else {
+                // Keyboard mode / Legacy with key frames
+                let renderer = KeyPressAnimationRenderer::new(
+                    right_hand_state,
+                    Some(&right_hand_key_frames),
+                    right_hand_pressed_key,
                 );
                 renderer.render(tex, Vec2::ZERO);
             }
@@ -455,7 +455,7 @@ async fn main() {
                     draw_text("...", 40.0, y, 14.0, DARKGRAY);
                     break;
                 }
-                draw_text(&format!("{:#06x}", key), 40.0, y, 14.0, BLUE);
+                draw_text(&format!("{key:#06x}"), 40.0, y, 14.0, BLUE);
                 y += 16.0;
             }
         }
@@ -473,7 +473,7 @@ async fn main() {
             }
         }
 
-        next_frame().await
+        next_frame().await;
     }
 
     println!("Shutting down...");

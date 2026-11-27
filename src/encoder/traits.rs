@@ -123,7 +123,7 @@ pub trait EncodeTextureEncoder: Sized {
 /// Provides codec-level out-of-band data (extradata).
 ///
 /// Used for codec configuration blobs such as H.264 SPS/PPS, HEVC
-/// VPS/SPS/PPS, or AAC AudioSpecificConfig. Enable with
+/// VPS/SPS/PPS, or AAC `AudioSpecificConfig`. Enable with
 /// [`EncoderInfoBuilder::enable_get_extra_data`](super::EncoderInfoBuilder::enable_get_extra_data).
 pub trait GetExtraDataEncoder: Sized {
     /// Appends extradata bytes to `out` and returns `true`. Returns `false`

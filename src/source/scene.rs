@@ -98,6 +98,7 @@ unsafe extern "C" fn enum_scenes_proc<F: FnMut(&SourceRef) -> bool>(
 impl SceneRef {
     /// Returns the scene backing `source`, or `None` if `source` is not a
     /// scene. Groups are not scenes here; use [`SceneItemRef::group_scene`].
+    #[must_use]
     pub fn from_source(source: &SourceRef) -> Option<Self> {
         // obs_scene_from_source does not take a reference; from_raw does.
         Self::from_raw(unsafe { obs_scene_from_source(source.as_ptr()) })
@@ -112,10 +113,7 @@ impl SceneRef {
     pub fn enum_scenes<F: FnMut(&SourceRef) -> bool>(callback: F) {
         let mut state = Enumeration::new(callback);
         unsafe {
-            obs_enum_scenes(
-                Some(enum_scenes_proc::<F>),
-                (&mut state as *mut Enumeration<F>).cast(),
-            );
+            obs_enum_scenes(Some(enum_scenes_proc::<F>), (&raw mut state).cast());
         }
         state.finish();
     }
@@ -126,6 +124,7 @@ impl SceneRef {
     }
 
     /// Returns the underlying [`SourceRef`] for this scene.
+    #[must_use]
     pub fn as_source(&self) -> SourceRef {
         let ptr = unsafe {
             // as doc said "The scene’s source. Does not increment the reference"
@@ -141,12 +140,14 @@ impl SceneRef {
     ///
     /// Panics if libobs refuses to add the source; see
     /// [`try_add_source`](Self::try_add_source).
+    #[must_use]
     pub fn add_source(&self, source: SourceRef) -> SceneItemRef {
         self.try_add_source(&source).expect("obs_scene_add")
     }
 
     /// Adds `source` to the scene, returning the new scene item, or `None`
     /// if libobs refuses (for example, when it would create a cycle).
+    #[must_use]
     pub fn try_add_source(&self, source: &SourceRef) -> Option<SceneItemRef> {
         // Docs: "A new scene item for a source within a scene. Does not
         // increment the reference"; from_raw takes one.
@@ -167,7 +168,7 @@ impl SceneRef {
             obs_scene_enum_items(
                 self.inner,
                 Some(enum_items_proc::<F>),
-                (&mut state as *mut Enumeration<F>).cast(),
+                (&raw mut state).cast(),
             );
         }
         state.finish();
@@ -292,54 +293,62 @@ impl Drop for DeferredUpdate {
 
 impl SceneItemRef {
     /// Returns whether the scene item is currently visible.
+    #[must_use]
     pub fn visible(&self) -> bool {
         unsafe { obs_sceneitem_visible(self.inner) }
     }
 
     /// Returns the item's scene-unique numeric identifier.
+    #[must_use]
     pub fn id(&self) -> i64 {
         unsafe { obs_sceneitem_get_id(self.inner) }
     }
 
     /// Returns a new reference to the item's source, or `None` if the
     /// source is already being destroyed.
+    #[must_use]
     pub fn source(&self) -> Option<SourceRef> {
         SourceRef::from_raw(unsafe { obs_sceneitem_get_source(self.inner) })
     }
 
     /// Returns whether the item is locked against user edits in OBS.
+    #[must_use]
     pub fn locked(&self) -> bool {
         unsafe { obs_sceneitem_locked(self.inner) }
     }
 
     /// Returns whether the item is a group.
+    #[must_use]
     pub fn is_group(&self) -> bool {
         unsafe { obs_sceneitem_is_group(self.inner) }
     }
 
     /// Returns the scene holding a group item's children, or `None` if the
     /// item is not a group.
+    #[must_use]
     pub fn group_scene(&self) -> Option<SceneRef> {
         SceneRef::from_raw(unsafe { obs_sceneitem_group_get_scene(self.inner) })
     }
 
     /// Returns the item's full transform (`obs_sceneitem_get_info2`).
+    #[must_use]
     pub fn info(&self) -> TransformInfo {
         let mut raw = obs_transform_info::from(TransformInfo::default());
-        unsafe { obs_sceneitem_get_info2(self.inner, &mut raw) };
+        unsafe { obs_sceneitem_get_info2(self.inner, &raw mut raw) };
         raw.into()
     }
 
     /// Replaces the item's full transform (`obs_sceneitem_set_info2`).
     pub fn set_info(&mut self, info: &TransformInfo) {
         let raw = obs_transform_info::from(*info);
-        unsafe { obs_sceneitem_set_info2(self.inner, &raw) }
+        unsafe { obs_sceneitem_set_info2(self.inner, &raw const raw) }
     }
 
     /// Returns the item's crop.
+    #[must_use]
     pub fn crop(&self) -> SceneItemCrop {
         let mut raw = obs_sceneitem_crop::default();
-        unsafe { obs_sceneitem_get_crop(self.inner, &mut raw) };
+        unsafe { obs_sceneitem_get_crop(self.inner, &raw mut raw) };
         SceneItemCrop {
             left: raw.left,
             top: raw.top,
@@ -356,7 +365,7 @@ impl SceneItemRef {
             right: crop.right,
             bottom: crop.bottom,
         };
-        unsafe { obs_sceneitem_set_crop(self.inner, &raw) }
+        unsafe { obs_sceneitem_set_crop(self.inner, &raw const raw) }
     }
 
     /// Sets the item's horizontal and vertical scale factors.

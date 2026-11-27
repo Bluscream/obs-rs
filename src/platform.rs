@@ -12,6 +12,7 @@ unsafe extern "C" {
 ///
 /// This is `os_gettime_ns`, the clock domain of OBS frame timestamps and
 /// encoder `sys_dts_usec` values. It is not wall-clock time.
+#[must_use]
 pub fn monotonic_ns() -> u64 {
     unsafe { os_gettime_ns() }
 }

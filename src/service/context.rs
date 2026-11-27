@@ -35,6 +35,7 @@ pub struct Resolution {
 
 impl Resolution {
     /// Constructs a resolution.
+    #[must_use]
     pub const fn new(width: i32, height: i32) -> Self {
         Self { width, height }
     }
@@ -96,6 +97,7 @@ impl ConnectInfo {
     // bindgen typedef is `c_uint`) but mandatory on Windows MSVC (where
     // it's `c_int`); silence clippy on the platform that doesn't need them.
     #[allow(non_upper_case_globals, non_snake_case, clippy::unnecessary_cast)]
+    #[must_use]
     pub fn from_raw(kind: u32) -> Self {
         match kind {
             x if x == obs_service_connect_info_OBS_SERVICE_CONNECT_INFO_SERVER_URL as u32 => {
@@ -124,6 +126,7 @@ impl ConnectInfo {
 
     /// Returns the underlying libobs raw kind.
     #[allow(non_upper_case_globals, non_snake_case, clippy::unnecessary_cast)]
+    #[must_use]
     pub fn as_raw(&self) -> u32 {
         match self {
             Self::ServerUrl => obs_service_connect_info_OBS_SERVICE_CONNECT_INFO_SERVER_URL as u32,
@@ -165,7 +168,7 @@ impl_ptr_wrapper!(
 );
 
 unsafe extern "C" fn enum_proc(params: *mut std::ffi::c_void, service: *mut obs_service_t) -> bool {
-    let mut v = unsafe { Box::<Vec<*mut obs_service_t>>::from_raw(params as *mut _) };
+    let mut v = unsafe { Box::<Vec<*mut obs_service_t>>::from_raw(params.cast()) };
     v.push(service);
     let _ = Box::into_raw(v);
     true
@@ -201,6 +204,7 @@ impl ServiceRef {
     }
 
     /// Looks up a service by its user-visible name.
+    #[must_use]
     pub fn by_name(name: &CStr) -> Option<Self> {
         let ptr = unsafe { obs_get_service_by_name(name.as_ptr()) };
         unsafe { Self::from_raw_unchecked(ptr) }
@@ -211,7 +215,7 @@ impl ServiceRef {
         let services: Vec<*mut obs_service_t> = Vec::new();
         let params = Box::into_raw(Box::new(services));
         unsafe {
-            obs_enum_services(Some(enum_proc), params as *mut _);
+            obs_enum_services(Some(enum_proc), params.cast());
         }
         let services = unsafe { Box::from_raw(params) };
         services
@@ -222,25 +226,27 @@ impl ServiceRef {
 
     /// Returns the registered identifier of every service type known to
     /// OBS.
+    #[must_use]
     pub fn all_types() -> Vec<String> {
         let mut types = Vec::new();
         let mut id: *const std::os::raw::c_char = std::ptr::null();
         for idx in 0.. {
             unsafe {
-                if !obs_enum_service_types(idx, &mut id) {
+                if !obs_enum_service_types(idx, &raw mut id) {
                     break;
                 }
             }
             if id.is_null() {
-                types.push(String::new())
+                types.push(String::new());
             } else {
-                types.push(unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned())
+                types.push(unsafe { CStr::from_ptr(id) }.to_string_lossy().into_owned());
             }
         }
         types
     }
 
     /// Returns the localized display name registered for `id`, if known.
+    #[must_use]
     pub fn display_name_for(id: &CStr) -> Option<CString> {
         unsafe { cstring_from_ptr(obs_service_get_display_name(id.as_ptr())) }
     }
@@ -266,6 +272,7 @@ impl ServiceRef {
 
     /// Returns the protocol identifier reported by the service
     /// (e.g. `RTMP`, `RTMPS`, `WHIP`).
+    #[must_use]
     pub fn protocol(&self) -> Option<CString> {
         unsafe { cstring_from_ptr(obs_service_get_protocol(self.inner)) }
     }
@@ -273,6 +280,7 @@ impl ServiceRef {
     /// Returns the current settings of the service. The wrapper does not
     /// take an additional reference; cloning the [`DataObj`] borrow if
     /// needed is the caller's responsibility.
+    #[must_use]
     pub fn settings(&self) -> Option<DataObj<'_>> {
         let raw = unsafe { obs_service_get_settings(self.inner) };
         unsafe { DataObj::from_raw_unchecked(raw) }
@@ -280,43 +288,48 @@ impl ServiceRef {
 
     /// Updates the service's settings.
     pub fn update(&mut self, settings: &mut DataObj) {
-        let ptr = (unsafe { settings.as_ptr_mut() }) as *mut obs_data_t;
+        let ptr = (unsafe { settings.as_ptr_mut() }).cast::<obs_data_t>();
         unsafe { obs_service_update(self.inner, ptr) }
     }
 
     /// Returns the field requested by `kind`, or `None` if the service
     /// reports a null value.
+    #[must_use]
     pub fn connect_info(&self, kind: ConnectInfo) -> Option<CString> {
         unsafe { cstring_from_ptr(obs_service_get_connect_info(self.inner, kind.as_raw())) }
     }
 
     /// Returns whether the service is in a state that permits a
     /// connection attempt.
+    #[must_use]
     pub fn can_try_to_connect(&self) -> bool {
         unsafe { obs_service_can_try_to_connect(self.inner) }
     }
 
     /// Returns the maximum frame rate the service accepts, in whole
     /// frames per second.
+    #[must_use]
     pub fn max_fps(&self) -> i32 {
         let mut fps: std::os::raw::c_int = 0;
-        unsafe { obs_service_get_max_fps(self.inner, &mut fps) };
+        unsafe { obs_service_get_max_fps(self.inner, &raw mut fps) };
         fps
     }
 
     /// Returns `(video_kbps, audio_kbps)`.
+    #[must_use]
     pub fn max_bitrate(&self) -> (i32, i32) {
         let mut video: std::os::raw::c_int = 0;
         let mut audio: std::os::raw::c_int = 0;
-        unsafe { obs_service_get_max_bitrate(self.inner, &mut video, &mut audio) };
+        unsafe { obs_service_get_max_bitrate(self.inner, &raw mut video, &raw mut audio) };
         (video, audio)
     }
 
     /// Returns the resolutions the service advertises as supported.
+    #[must_use]
     pub fn supported_resolutions(&self) -> Vec<Resolution> {
         let mut ptr: *mut obs_service_resolution = std::ptr::null_mut();
         let mut count: usize = 0;
-        unsafe { obs_service_get_supported_resolutions(self.inner, &mut ptr, &mut count) };
+        unsafe { obs_service_get_supported_resolutions(self.inner, &raw mut ptr, &raw mut count) };
         if ptr.is_null() || count == 0 {
             return Vec::new();
         }
@@ -332,11 +345,11 @@ impl ServiceRef {
         audio_settings: Option<&mut DataObj>,
     ) {
         let video = match video_settings {
-            Some(s) => (unsafe { s.as_ptr_mut() }) as *mut obs_data_t,
+            Some(s) => (unsafe { s.as_ptr_mut() }).cast::<obs_data_t>(),
             None => std::ptr::null_mut(),
         };
         let audio = match audio_settings {
-            Some(s) => (unsafe { s.as_ptr_mut() }) as *mut obs_data_t,
+            Some(s) => (unsafe { s.as_ptr_mut() }).cast::<obs_data_t>(),
             None => std::ptr::null_mut(),
         };
         unsafe { obs_service_apply_encoder_settings(self.inner, video, audio) }
@@ -356,6 +369,7 @@ pub struct CreatableServiceContext<'a> {
 
 impl<'a> CreatableServiceContext<'a> {
     /// Constructs a new context wrapping the given settings object.
+    #[must_use]
     pub fn from_raw(settings: DataObj<'a>) -> Self {
         Self { settings }
     }

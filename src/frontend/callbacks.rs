@@ -52,7 +52,7 @@ pub fn add_save_callback<F: FnMut(&mut DataObj<'_>, SaveDirection) + 'static>(
     let boxed: Box<BoxedSaveCb> = Box::new(Box::new(callback));
     let raw = Box::into_raw(boxed);
     unsafe {
-        obs_frontend_add_save_callback(Some(save_thunk), raw as *mut c_void);
+        obs_frontend_add_save_callback(Some(save_thunk), raw.cast::<c_void>());
     }
     SaveCallbackHandle {
         boxed: raw,
@@ -70,7 +70,7 @@ pub fn add_preload_callback<F: FnMut(&mut DataObj<'_>, SaveDirection) + 'static>
     let boxed: Box<BoxedSaveCb> = Box::new(Box::new(callback));
     let raw = Box::into_raw(boxed);
     unsafe {
-        obs_frontend_add_preload_callback(Some(save_thunk), raw as *mut c_void);
+        obs_frontend_add_preload_callback(Some(save_thunk), raw.cast::<c_void>());
     }
     SaveCallbackHandle {
         boxed: raw,
@@ -82,7 +82,7 @@ unsafe extern "C" fn save_thunk(data: *mut obs_data_t, saving: bool, priv_: *mut
     if priv_.is_null() || data.is_null() {
         return;
     }
-    let cb = unsafe { &mut *(priv_ as *mut BoxedSaveCb) };
+    let cb = unsafe { &mut *priv_.cast::<BoxedSaveCb>() };
     // OBS keeps its own reference for the duration of the call. Take an
     // additional ref so the wrapper's `Drop` (release) is balanced.
     unsafe { obs_data_addref(data) };
@@ -127,11 +127,14 @@ impl Drop for SaveCallbackHandle {
         unsafe {
             match self.kind {
                 SaveKind::Save => {
-                    obs_frontend_remove_save_callback(Some(save_thunk), self.boxed as *mut c_void)
+                    obs_frontend_remove_save_callback(
+                        Some(save_thunk),
+                        self.boxed.cast::<c_void>(),
+                    );
                 }
                 SaveKind::Preload => obs_frontend_remove_preload_callback(
                     Some(save_thunk),
-                    self.boxed as *mut c_void,
+                    self.boxed.cast::<c_void>(),
                 ),
             }
             drop(Box::from_raw(self.boxed));

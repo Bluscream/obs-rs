@@ -32,9 +32,10 @@ impl_ptr_wrapper!(
 );
 
 /// Every active canvas in OBS Studio.
+#[must_use]
 pub fn canvases() -> Vec<CanvasRef> {
     let mut list = obs_frontend_canvas_list::default();
-    unsafe { obs_frontend_get_canvases(&mut list) };
+    unsafe { obs_frontend_get_canvases(&raw mut list) };
     let inner = unsafe { list.canvases.__bindgen_anon_1 };
     let mut out = Vec::with_capacity(inner.num);
     for i in 0..inner.num {
@@ -44,7 +45,7 @@ pub fn canvases() -> Vec<CanvasRef> {
         }
     }
     if !inner.array.is_null() {
-        unsafe { bfree(inner.array as *mut c_void) };
+        unsafe { bfree(inner.array.cast::<c_void>()) };
     }
     out
 }
@@ -70,6 +71,7 @@ pub unsafe fn add_canvas(
 
 /// Removes the given canvas. Returns `true` if the canvas was found and
 /// removed.
+#[must_use]
 pub fn remove_canvas(canvas: &CanvasRef) -> bool {
-    unsafe { obs_frontend_remove_canvas(canvas.as_ptr() as *mut _) }
+    unsafe { obs_frontend_remove_canvas(canvas.as_ptr().cast_mut()) }
 }

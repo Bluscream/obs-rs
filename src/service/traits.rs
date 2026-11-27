@@ -14,7 +14,7 @@ use super::context::{ConnectInfo, CreatableServiceContext, Resolution, ServiceRe
 /// for the OBS service lifecycle.
 ///
 /// Service plugins represent streaming destinations such as Twitch,
-/// YouTube, or generic RTMP — anything that an output binds to in order
+/// `YouTube`, or generic RTMP — anything that an output binds to in order
 /// to negotiate a protocol, server URL, and credentials.
 pub trait Serviceable: Sized {
     /// Returns the globally-unique identifier for this service type.

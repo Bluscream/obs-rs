@@ -125,7 +125,7 @@ impl<'a> KeyPressAnimationRenderer<'a> {
     }
 }
 
-impl<'a> TextureRenderer for KeyPressAnimationRenderer<'a> {
+impl TextureRenderer for KeyPressAnimationRenderer<'_> {
     fn render(&self, texture: &Texture2D, position: Vec2) {
         let tex_to_draw = match self.hand_state {
             HandState::Up => texture,
@@ -184,7 +184,7 @@ async fn main() {
     let avatar = match Avatar::load_from_config(avatar_path) {
         Ok(av) => av,
         Err(e) => {
-            eprintln!("Failed to load avatar from {:?}: {:?}", avatar_path, e);
+            eprintln!("Failed to load avatar from {avatar_path:?}: {e:?}");
             return;
         }
     };
@@ -294,7 +294,7 @@ async fn main() {
             Some(capture)
         }
         Err(e) => {
-            eprintln!("✗ Failed to initialize input capture: {:?}", e);
+            eprintln!("✗ Failed to initialize input capture: {e:?}");
             eprintln!("  Continuing without input capture");
             None
         }
@@ -371,14 +371,14 @@ async fn main() {
                 match event {
                     InputEvent::KeyPress(code) => {
                         pressed_keys.insert(code);
-                        last_events.push(format!("Press {:#}", code));
+                        last_events.push(format!("Press {code:#}"));
                         if last_events.len() > 10 {
                             last_events.remove(0);
                         }
                     }
                     InputEvent::KeyRelease(code) => {
                         pressed_keys.remove(&code);
-                        last_events.push(format!("Release {:#}", code));
+                        last_events.push(format!("Release {code:#}"));
                         if last_events.len() > 10 {
                             last_events.remove(0);
                         }
@@ -549,7 +549,7 @@ async fn main() {
                     draw_text("...", 40.0, y, 14.0, DARKGRAY);
                     break;
                 }
-                draw_text(&format!("{:#06x}", key), 40.0, y, 14.0, BLUE);
+                draw_text(&format!("{key:#06x}"), 40.0, y, 14.0, BLUE);
                 y += 16.0;
             }
         }
@@ -567,7 +567,7 @@ async fn main() {
             }
         }
 
-        next_frame().await
+        next_frame().await;
     }
 
     println!("Shutting down...");

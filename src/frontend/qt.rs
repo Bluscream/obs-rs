@@ -152,12 +152,13 @@ impl OwnedQtPtr {
     /// [`add_dock_by_id`]: super::add_dock_by_id
     /// [`add_custom_qdock`]: super::add_custom_qdock
     #[cfg(feature = "cxx-qt")]
+    #[must_use]
     pub unsafe fn from_cxx_unique_ptr<T>(ptr: cxx::UniquePtr<T>) -> Option<Self>
     where
         T: cxx::memory::UniquePtrTarget,
     {
         let raw = ptr.into_raw();
-        NonNull::new(raw as *mut c_void).map(|raw| Self {
+        NonNull::new(raw.cast::<c_void>()).map(|raw| Self {
             raw,
             _not_send: PhantomData,
         })
@@ -188,7 +189,7 @@ pub struct BorrowedQtPtr<'a> {
     _not_send: PhantomData<*mut ()>,
 }
 
-impl<'a> BorrowedQtPtr<'a> {
+impl BorrowedQtPtr<'_> {
     /// Wrap a raw pointer obtained from a frontend API.
     ///
     /// # Safety
@@ -208,6 +209,7 @@ impl<'a> BorrowedQtPtr<'a> {
 
     /// Returns the raw `*mut c_void` so it can be cast to a Qt type by
     /// the caller's Qt binding.
+    #[must_use]
     pub fn as_ptr(&self) -> *mut c_void {
         self.raw.as_ptr()
     }

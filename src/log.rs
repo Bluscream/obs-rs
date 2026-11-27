@@ -84,10 +84,10 @@ impl Log for Logger {
         }
         let level = record.level();
         let native_level = to_native_level(level, self.promote_debug);
-        let target = if !record.target().is_empty() {
-            record.target()
-        } else {
+        let target = if record.target().is_empty() {
             record.module_path().unwrap_or_default()
+        } else {
+            record.target()
         };
 
         let line = if self.promote_debug && level <= Level::Debug {
@@ -100,7 +100,7 @@ impl Log for Logger {
             blog(
                 native_level as i32,
                 c"%s".as_ptr(),
-                line.as_ptr() as *const c_char,
+                line.as_ptr().cast::<c_char>(),
             );
         }
     }

@@ -35,6 +35,7 @@ pub struct StreamTarget {
 
 /// Returns a new reference to the active streaming service, or `None` if
 /// the frontend has none (or is not running).
+#[must_use]
 pub fn streaming_service() -> Option<ServiceRef> {
     // The frontend returns a borrowed pointer; `from_raw` takes our own ref.
     ServiceRef::from_raw(unsafe { obs_frontend_get_streaming_service() })
@@ -45,7 +46,7 @@ pub fn streaming_service() -> Option<ServiceRef> {
 /// OBS takes its own reference, so `service` can be dropped afterwards.
 /// The change is in-memory only until [`save_streaming_service`] runs.
 pub fn set_streaming_service(service: &ServiceRef) {
-    unsafe { obs_frontend_set_streaming_service(service.as_ptr() as *mut _) }
+    unsafe { obs_frontend_set_streaming_service(service.as_ptr().cast_mut()) }
 }
 
 /// Persists the active streaming service to the current profile.
@@ -56,6 +57,7 @@ pub fn save_streaming_service() {
 /// Server URL and stream key of the active streaming service.
 ///
 /// Returns `None` if there is no active service or it reports no server.
+#[must_use]
 pub fn stream_target() -> Option<StreamTarget> {
     let service = streaming_service()?;
     let server = service.connect_info(ConnectInfo::ServerUrl)?;

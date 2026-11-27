@@ -90,6 +90,7 @@ pub struct SourceVideoFrame<'a> {
 }
 
 impl<'a> SourceVideoFrame<'a> {
+    #[must_use]
     pub fn new(format: VideoFormat, width: u32, height: u32, timestamp_ns: u64) -> Self {
         Self {
             format,
@@ -103,16 +104,19 @@ impl<'a> SourceVideoFrame<'a> {
     }
 
     /// Set plane `idx`. Panics if `idx >= 8`.
+    #[must_use]
     pub fn with_plane(mut self, idx: usize, data: &'a [u8], linesize: u32) -> Self {
         self.planes[idx] = Plane { data, linesize };
         self
     }
 
+    #[must_use]
     pub fn with_flip(mut self, flip: bool) -> Self {
         self.flip = flip;
         self
     }
 
+    #[must_use]
     pub fn with_full_range(mut self, full_range: bool) -> Self {
         self.full_range = full_range;
         self
@@ -136,6 +140,7 @@ pub struct SourceAudio<'a> {
 }
 
 impl<'a> SourceAudio<'a> {
+    #[must_use]
     pub fn new(
         format: AudioFormat,
         speakers: Speakers,
@@ -154,6 +159,7 @@ impl<'a> SourceAudio<'a> {
     }
 
     /// Set plane `idx`. Panics if `idx >= 8`.
+    #[must_use]
     pub fn with_plane(mut self, idx: usize, data: &'a [u8]) -> Self {
         self.planes[idx] = data;
         self
@@ -189,7 +195,7 @@ impl AsyncVideoSource {
     pub fn output_video(&self, frame: &SourceVideoFrame<'_>) {
         let mut raw: obs_source_frame = unsafe { std::mem::zeroed() };
         for i in 0..8 {
-            raw.data[i] = frame.planes[i].data.as_ptr() as *mut u8;
+            raw.data[i] = frame.planes[i].data.as_ptr().cast_mut();
             raw.linesize[i] = frame.planes[i].linesize;
         }
         raw.width = frame.width;
@@ -198,7 +204,7 @@ impl AsyncVideoSource {
         raw.format = frame.format.as_raw();
         raw.flip = frame.flip;
         raw.full_range = frame.full_range;
-        unsafe { obs_source_output_video(self.inner, &raw) }
+        unsafe { obs_source_output_video(self.inner, &raw const raw) }
     }
 }
 
@@ -235,7 +241,7 @@ impl AsyncAudioSource {
         raw.format = audio.format.as_raw();
         raw.samples_per_sec = audio.samples_per_sec;
         raw.timestamp = audio.timestamp_ns;
-        unsafe { obs_source_output_audio(self.inner, &raw) }
+        unsafe { obs_source_output_audio(self.inner, &raw const raw) }
     }
 }
 
@@ -246,6 +252,7 @@ impl SourceRef {
     /// Returns `None` for non-async or render-callback sources — there is no
     /// `async_frames` consumer on the render side, so pushed frames would be
     /// silently dropped.
+    #[must_use]
     pub fn as_async_video(&self) -> Option<AsyncVideoSource> {
         let flags = unsafe { obs_source_get_output_flags(self.as_ptr()) };
         if (flags & OBS_SOURCE_ASYNC_VIDEO) != OBS_SOURCE_ASYNC_VIDEO {
@@ -257,6 +264,7 @@ impl SourceRef {
 
     /// Returns a thread-safe push handle if this source was registered with
     /// `enable_async_audio` (i.e. its `output_flags` set `OBS_SOURCE_AUDIO`).
+    #[must_use]
     pub fn as_async_audio(&self) -> Option<AsyncAudioSource> {
         let flags = unsafe { obs_source_get_output_flags(self.as_ptr()) };
         if (flags & OBS_SOURCE_AUDIO) != OBS_SOURCE_AUDIO {

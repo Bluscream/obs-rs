@@ -82,6 +82,7 @@ impl VideoDataSourceContext {
 
     /// Returns the frame's pixel format, or `None` if libobs reports an
     /// unknown value.
+    #[must_use]
     pub fn format(&self) -> Option<VideoFormat> {
         let raw = unsafe { (*self.pointer).format };
 
@@ -89,26 +90,31 @@ impl VideoDataSourceContext {
     }
 
     /// Returns the frame width in pixels.
+    #[must_use]
     pub fn width(&self) -> u32 {
         unsafe { (*self.pointer).width }
     }
 
     /// Returns the frame height in pixels.
+    #[must_use]
     pub fn height(&self) -> u32 {
         unsafe { (*self.pointer).height }
     }
 
     /// Returns a raw pointer to plane `idx`.
+    #[must_use]
     pub fn data_buffer(&self, idx: usize) -> *mut u8 {
         unsafe { (*self.pointer).data[idx] }
     }
 
     /// Returns the row stride in bytes for plane `idx`.
+    #[must_use]
     pub fn linesize(&self, idx: usize) -> u32 {
         unsafe { (*self.pointer).linesize[idx] }
     }
 
     /// Returns the frame's presentation timestamp, in nanoseconds.
+    #[must_use]
     pub fn timestamp(&self) -> u64 {
         unsafe { (*self.pointer).timestamp }
     }
@@ -129,16 +135,19 @@ impl VideoDataOutputContext {
     }
 
     /// Returns a raw pointer to plane `idx`.
+    #[must_use]
     pub fn data_buffer(&self, idx: usize) -> *mut u8 {
         unsafe { (*self.pointer).data[idx] }
     }
 
     /// Returns the row stride in bytes for plane `idx`.
+    #[must_use]
     pub fn linesize(&self, idx: usize) -> u32 {
         unsafe { (*self.pointer).linesize[idx] }
     }
 
     /// Returns the buffer's presentation timestamp, in nanoseconds.
+    #[must_use]
     pub fn timestamp(&self) -> u64 {
         unsafe { (*self.pointer).timestamp }
     }
@@ -184,8 +193,12 @@ impl VideoInfo {
     /// [upstream source][src] for the authoritative formulae.
     ///
     /// [src]: https://github.com/obsproject/obs-studio/blob/a1e8075fba09f3b56ed43ead64cc3e340dd7a059/libobs/media-io/video-frame.c#L23
+    #[must_use]
     pub fn frame_size(&self) -> FrameSize {
-        use VideoFormat::*;
+        use VideoFormat::{
+            AYUV, BGR3, BGRA, BGRX, I010, I40A, I42A, I210, I412, I420, I422, I444, NV12, P010,
+            RGBA, UYVY, Y800, YA2L, YUVA, YUY2, YVYU,
+        };
         let width = self.width as usize;
         let height = self.height as usize;
         let half_width = width.div_ceil(2);
@@ -253,6 +266,7 @@ impl VideoRef {
     ///
     /// The handle is borrowed from libobs and is invalidated by a video
     /// reset or shutdown; it must not be used after either.
+    #[must_use]
     pub fn main() -> Option<Self> {
         let pointer = unsafe { obs_get_video() };
         (!pointer.is_null()).then_some(Self { pointer })
@@ -261,12 +275,14 @@ impl VideoRef {
     /// Returns the core video settings (`obs_get_video_info`), including
     /// base canvas and scaled output dimensions, or `None` if video is not
     /// initialized.
+    #[must_use]
     pub fn main_info() -> Option<obs_video_info> {
         let mut info = obs_video_info::default();
-        unsafe { obs_get_video_info(&mut info) }.then_some(info)
+        unsafe { obs_get_video_info(&raw mut info) }.then_some(info)
     }
 
     /// Returns a snapshot of the video output's configuration.
+    #[must_use]
     pub fn info(&self) -> VideoInfo {
         VideoInfo {
             width: self.width(),
@@ -277,22 +293,26 @@ impl VideoRef {
     }
 
     /// Returns the output width, in pixels.
+    #[must_use]
     pub fn width(&self) -> u32 {
         unsafe { video_output_get_width(self.pointer) }
     }
 
     /// Returns the output height, in pixels.
+    #[must_use]
     pub fn height(&self) -> u32 {
         unsafe { video_output_get_height(self.pointer) }
     }
 
     /// Returns the output frame rate.
+    #[must_use]
     pub fn frame_rate(&self) -> f64 {
         unsafe { video_output_get_frame_rate(self.pointer) }
     }
 
     /// Returns the pixel format, or `None` if libobs reports an unknown
     /// value.
+    #[must_use]
     pub fn format(&self) -> Option<VideoFormat> {
         let raw = unsafe { video_output_get_format(self.pointer) };
 

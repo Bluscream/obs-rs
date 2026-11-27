@@ -8,7 +8,14 @@ use obs_sys_rs::{
 };
 
 use super::context::{ConnectInfo, CreatableServiceContext, ServiceRef};
-use super::traits::*;
+use super::traits::{
+    ActivateService, ApplyEncoderSettingsService, CanTryToConnectService, DeactivateService,
+    GetConnectInfoService, GetDefaultsService, GetKeyService, GetMaxBitrateService,
+    GetMaxFpsService, GetNameService, GetOutputTypeService, GetPasswordService,
+    GetPropertiesService, GetProtocolService, GetSupportedAudioCodecsService,
+    GetSupportedResolutionsService, GetSupportedVideoCodecsService, GetUrlService,
+    GetUsernameService, InitializeService, Serviceable, UpdateService,
+};
 use crate::data::DataObj;
 use crate::output::OutputRef;
 use crate::string::ptr_or_null;
@@ -79,18 +86,18 @@ pub unsafe extern "C" fn create<D: Serviceable>(
     forget(ctx.settings);
 
     let wrapper = Box::new(ServiceWrapper::new(data));
-    Box::into_raw(wrapper) as *mut c_void
+    Box::into_raw(wrapper).cast::<c_void>()
 }
 
 pub unsafe extern "C" fn destroy<D>(data: *mut c_void) {
-    let _: Box<ServiceWrapper<D>> = Box::from_raw(data as *mut ServiceWrapper<D>);
+    let _: Box<ServiceWrapper<D>> = Box::from_raw(data.cast::<ServiceWrapper<D>>());
 }
 
 pub unsafe extern "C" fn activate<D: ActivateService>(
     data: *mut c_void,
     settings: *mut obs_data_t,
 ) {
-    let wrapper = &mut *(data as *mut ServiceWrapper<D>);
+    let wrapper = &mut *data.cast::<ServiceWrapper<D>>();
     let Some(mut settings) = DataObj::from_raw_unchecked(settings) else {
         log::error!("obs handed null settings to service::activate; skipping");
         return;
@@ -100,12 +107,12 @@ pub unsafe extern "C" fn activate<D: ActivateService>(
 }
 
 pub unsafe extern "C" fn deactivate<D: DeactivateService>(data: *mut c_void) {
-    let wrapper = &mut *(data as *mut ServiceWrapper<D>);
+    let wrapper = &mut *data.cast::<ServiceWrapper<D>>();
     D::deactivate(&mut wrapper.data);
 }
 
 pub unsafe extern "C" fn update<D: UpdateService>(data: *mut c_void, settings: *mut obs_data_t) {
-    let wrapper = &mut *(data as *mut ServiceWrapper<D>);
+    let wrapper = &mut *data.cast::<ServiceWrapper<D>>();
     let Some(mut settings) = DataObj::from_raw_unchecked(settings) else {
         log::error!("obs handed null settings to service::update; skipping");
         return;
@@ -134,7 +141,7 @@ pub unsafe extern "C" fn initialize<D: InitializeService>(
     data: *mut c_void,
     output: *mut obs_output_t,
 ) -> bool {
-    let wrapper = &mut *(data as *mut ServiceWrapper<D>);
+    let wrapper = &mut *data.cast::<ServiceWrapper<D>>();
     let Some(mut output_ref) = OutputRef::from_raw(output) else {
         log::error!("obs handed null obs_output_t to service::initialize; aborting init");
         return false;
@@ -167,7 +174,7 @@ pub unsafe extern "C" fn apply_encoder_settings<D: ApplyEncoderSettingsService>(
     video_encoder_settings: *mut obs_data_t,
     audio_encoder_settings: *mut obs_data_t,
 ) {
-    let wrapper = &mut *(data as *mut ServiceWrapper<D>);
+    let wrapper = &mut *data.cast::<ServiceWrapper<D>>();
     let mut video = DataObj::from_raw_unchecked(video_encoder_settings);
     let mut audio = DataObj::from_raw_unchecked(audio_encoder_settings);
     D::apply_encoder_settings(&mut wrapper.data, video.as_mut(), audio.as_mut());
@@ -191,9 +198,12 @@ pub unsafe extern "C" fn get_supported_resolutions<D: GetSupportedResolutionsSer
     resolutions: *mut *mut obs_service_resolution,
     count: *mut usize,
 ) {
-    let wrapper = &mut *(data as *mut ServiceWrapper<D>);
+    let wrapper = &mut *data.cast::<ServiceWrapper<D>>();
     let new_resolutions = D::get_supported_resolutions(&wrapper.data);
-    wrapper.resolutions = new_resolutions.into_iter().map(|r| r.into_raw()).collect();
+    wrapper.resolutions = new_resolutions
+        .into_iter()
+        .map(super::context::Resolution::into_raw)
+        .collect();
     *resolutions = wrapper.resolutions.as_mut_ptr();
     *count = wrapper.resolutions.len();
 }
@@ -229,7 +239,7 @@ unsafe fn refill_codecs(
 pub unsafe extern "C" fn get_supported_video_codecs<D: GetSupportedVideoCodecsService>(
     data: *mut c_void,
 ) -> *mut *const c_char {
-    let wrapper = &mut *(data as *mut ServiceWrapper<D>);
+    let wrapper = &mut *data.cast::<ServiceWrapper<D>>();
     let new = D::get_supported_video_codecs(&wrapper.data);
     refill_codecs(
         &mut wrapper.video_codec_strings,
@@ -242,7 +252,7 @@ pub unsafe extern "C" fn get_supported_video_codecs<D: GetSupportedVideoCodecsSe
 pub unsafe extern "C" fn get_supported_audio_codecs<D: GetSupportedAudioCodecsService>(
     data: *mut c_void,
 ) -> *mut *const c_char {
-    let wrapper = &mut *(data as *mut ServiceWrapper<D>);
+    let wrapper = &mut *data.cast::<ServiceWrapper<D>>();
     let new = D::get_supported_audio_codecs(&wrapper.data);
     refill_codecs(
         &mut wrapper.audio_codec_strings,

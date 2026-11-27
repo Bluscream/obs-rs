@@ -146,7 +146,7 @@ impl ImageData {
         use image::GenericImageView;
 
         let img = image::open(path)
-            .map_err(|e| LoadError::InvalidConfig(format!("Failed to load image: {}", e)))?;
+            .map_err(|e| LoadError::InvalidConfig(format!("Failed to load image: {e}")))?;
 
         let (width, height) = img.dimensions();
         let rgba = img.to_rgba8();
@@ -258,7 +258,7 @@ impl LoadedMode {
                         let keycode_opt = key_name
                             .parse::<u32>()
                             .ok()
-                            .or_else(|| key_to_code.get(key_name.as_str()).cloned());
+                            .or_else(|| key_to_code.get(key_name.as_str()).copied());
 
                         if let Some(keycode) = keycode_opt {
                             // Determine which hand based on path or key code
@@ -506,7 +506,7 @@ impl Avatar {
         Ok(avatar)
     }
 
-    /// Load avatar from directory (e.g., "bongo_cat")
+    /// Load avatar from directory (e.g., "`bongo_cat`")
     pub fn load_from_file(path: &Path) -> Result<Self> {
         let canonical_config_path = path
             .canonicalize()
@@ -552,7 +552,7 @@ impl Avatar {
                     modes.insert(mode_name.clone(), loaded_mode);
                 }
                 Err(e) => {
-                    eprintln!("Warning: Failed to load mode '{}': {:?}", mode_name, e);
+                    eprintln!("Warning: Failed to load mode '{mode_name}': {e:?}");
                 }
             }
         }
@@ -570,16 +570,19 @@ impl Avatar {
     }
 
     /// Get a specific mode by name
+    #[must_use]
     pub fn get_mode(&self, name: &str) -> Option<&LoadedMode> {
         self.modes.get(name)
     }
 
     /// Get face image by hotkey
+    #[must_use]
     pub fn get_face_by_key(&self, key: &str) -> Option<&ImageData> {
         self.face_images.get(key)
     }
 
     /// Get default mode (first available)
+    #[must_use]
     pub fn get_default_mode(&self) -> Option<&LoadedMode> {
         self.available_modes
             .first()
@@ -594,6 +597,7 @@ pub struct AvatarLoader {
 }
 
 impl AvatarLoader {
+    #[must_use]
     pub fn new() -> Self {
         Self {
             cache: HashMap::new(),

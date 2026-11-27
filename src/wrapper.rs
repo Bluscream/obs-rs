@@ -106,7 +106,7 @@ pub trait PtrWrapper: Sized {
     /// Same constraints as [`as_ptr`](Self::as_ptr): the pointer must
     /// not outlive the borrow and must not be released by the caller.
     unsafe fn as_ptr_mut(&self) -> *mut Self::Pointer {
-        self.as_ptr() as *mut _
+        self.as_ptr().cast_mut()
     }
 }
 

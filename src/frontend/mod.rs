@@ -143,6 +143,7 @@ pub fn streaming_stop() {
 }
 
 /// Whether OBS is currently streaming.
+#[must_use]
 pub fn streaming_active() -> bool {
     unsafe { obs_frontend_streaming_active() }
 }
@@ -150,6 +151,7 @@ pub fn streaming_active() -> bool {
 /// Returns the active streaming output, if any.
 ///
 /// Equivalent to [`std::env::var`] — `None` if streaming is not configured.
+#[must_use]
 pub fn streaming_output() -> Option<crate::output::OutputRef> {
     let ptr = unsafe { obs_frontend_get_streaming_output() };
     unsafe { crate::output::OutputRef::from_raw_unchecked(ptr) }
@@ -170,6 +172,7 @@ pub fn recording_stop() {
 }
 
 /// Whether OBS is currently recording.
+#[must_use]
 pub fn recording_active() -> bool {
     unsafe { obs_frontend_recording_active() }
 }
@@ -182,6 +185,7 @@ pub fn recording_pause(pause: bool) {
 }
 
 /// Whether the active recording is currently paused.
+#[must_use]
 pub fn recording_paused() -> bool {
     unsafe { obs_frontend_recording_paused() }
 }
@@ -190,6 +194,7 @@ pub fn recording_paused() -> bool {
 ///
 /// Returns `false` if splitting is not supported by the current output or if
 /// no recording is active.
+#[must_use]
 pub fn recording_split_file() -> bool {
     unsafe { obs_frontend_recording_split_file() }
 }
@@ -206,6 +211,7 @@ pub fn recording_add_chapter(name: Option<&str>) -> Result<bool, std::ffi::NulEr
 }
 
 /// Returns the currently-recording output, if any.
+#[must_use]
 pub fn recording_output() -> Option<crate::output::OutputRef> {
     let ptr = unsafe { obs_frontend_get_recording_output() };
     unsafe { crate::output::OutputRef::from_raw_unchecked(ptr) }
@@ -243,11 +249,13 @@ pub fn replay_buffer_stop() {
 }
 
 /// Whether the replay buffer is currently running.
+#[must_use]
 pub fn replay_buffer_active() -> bool {
     unsafe { obs_frontend_replay_buffer_active() }
 }
 
 /// Replay buffer output, if active.
+#[must_use]
 pub fn replay_buffer_output() -> Option<crate::output::OutputRef> {
     let ptr = unsafe { obs_frontend_get_replay_buffer_output() };
     unsafe { crate::output::OutputRef::from_raw_unchecked(ptr) }
@@ -274,11 +282,13 @@ pub fn virtualcam_stop() {
 }
 
 /// Whether the virtual camera is currently active.
+#[must_use]
 pub fn virtualcam_active() -> bool {
     unsafe { obs_frontend_virtualcam_active() }
 }
 
 /// Virtual-camera output, if active.
+#[must_use]
 pub fn virtualcam_output() -> Option<crate::output::OutputRef> {
     let ptr = unsafe { obs_frontend_get_virtualcam_output() };
     unsafe { crate::output::OutputRef::from_raw_unchecked(ptr) }
@@ -292,6 +302,7 @@ pub fn virtualcam_output() -> Option<crate::output::OutputRef> {
 ///
 /// In studio mode this returns the scene being broadcast — see
 /// [`current_preview_scene`] for the preview scene.
+#[must_use]
 pub fn current_scene() -> Option<SourceRef> {
     let ptr = unsafe { obs_frontend_get_current_scene() };
     unsafe { SourceRef::from_raw_unchecked(ptr) }
@@ -299,11 +310,12 @@ pub fn current_scene() -> Option<SourceRef> {
 
 /// Switches the program scene.
 pub fn set_current_scene(scene: &SourceRef) {
-    unsafe { obs_frontend_set_current_scene(scene.as_ptr() as *mut _) }
+    unsafe { obs_frontend_set_current_scene(scene.as_ptr().cast_mut()) }
 }
 
 /// Currently active preview scene, when in studio mode. Always `None`
 /// outside studio mode.
+#[must_use]
 pub fn current_preview_scene() -> Option<SourceRef> {
     let ptr = unsafe { obs_frontend_get_current_preview_scene() };
     unsafe { SourceRef::from_raw_unchecked(ptr) }
@@ -311,7 +323,7 @@ pub fn current_preview_scene() -> Option<SourceRef> {
 
 /// Switches the preview scene (studio mode only).
 pub fn set_current_preview_scene(scene: &SourceRef) {
-    unsafe { obs_frontend_set_current_preview_scene(scene.as_ptr() as *mut _) }
+    unsafe { obs_frontend_set_current_preview_scene(scene.as_ptr().cast_mut()) }
 }
 
 // ---------------------------------------------------------------------------
@@ -319,6 +331,7 @@ pub fn set_current_preview_scene(scene: &SourceRef) {
 // ---------------------------------------------------------------------------
 
 /// Currently selected transition source, or `None` if none is configured.
+#[must_use]
 pub fn current_transition() -> Option<SourceRef> {
     let ptr = unsafe { obs_frontend_get_current_transition() };
     unsafe { SourceRef::from_raw_unchecked(ptr) }
@@ -326,10 +339,11 @@ pub fn current_transition() -> Option<SourceRef> {
 
 /// Sets the current transition source.
 pub fn set_current_transition(transition: &SourceRef) {
-    unsafe { obs_frontend_set_current_transition(transition.as_ptr() as *mut _) }
+    unsafe { obs_frontend_set_current_transition(transition.as_ptr().cast_mut()) }
 }
 
 /// Default transition duration, in milliseconds.
+#[must_use]
 pub fn transition_duration_ms() -> i32 {
     unsafe { obs_frontend_get_transition_duration() as i32 }
 }
@@ -340,6 +354,7 @@ pub fn set_transition_duration_ms(duration_ms: i32) {
 }
 
 /// Returns the studio-mode T-bar position in the range `0..=100`.
+#[must_use]
 pub fn tbar_position() -> i32 {
     unsafe { obs_frontend_get_tbar_position() as i32 }
 }
@@ -356,6 +371,7 @@ pub fn release_tbar() {
 }
 
 /// Whether studio (preview/program) mode is enabled.
+#[must_use]
 pub fn preview_program_mode_active() -> bool {
     unsafe { obs_frontend_preview_program_mode_active() }
 }
@@ -371,6 +387,7 @@ pub fn preview_program_trigger_transition() {
 }
 
 /// Whether the preview pane is enabled.
+#[must_use]
 pub fn preview_enabled() -> bool {
     unsafe { obs_frontend_preview_enabled() }
 }
@@ -385,6 +402,7 @@ pub fn set_preview_enabled(enable: bool) {
 // ---------------------------------------------------------------------------
 
 /// Name of the active scene collection, or `None` if none.
+#[must_use]
 pub fn current_scene_collection() -> Option<String> {
     unsafe { take_bfree_string(obs_frontend_get_current_scene_collection()) }
 }
@@ -401,6 +419,7 @@ pub fn set_current_scene_collection(name: &str) -> Result<(), std::ffi::NulError
 // ---------------------------------------------------------------------------
 
 /// Name of the active profile, or `None` if no profile is loaded.
+#[must_use]
 pub fn current_profile() -> Option<String> {
     unsafe { take_bfree_string(obs_frontend_get_current_profile()) }
 }
@@ -475,6 +494,7 @@ pub struct DeferSaveGuard(());
 
 impl DeferSaveGuard {
     /// Calls [`defer_save_begin`].
+    #[must_use]
     pub fn new() -> Self {
         defer_save_begin();
         Self(())
@@ -503,6 +523,7 @@ impl Drop for DeferSaveGuard {
 ///
 /// The returned pointer is owned by OBS and only valid as long as the
 /// profile remains active. Do not free it.
+#[must_use]
 pub unsafe fn profile_config() -> ConfigHandle {
     unsafe { obs_frontend_get_profile_config() }
 }
@@ -516,6 +537,7 @@ pub unsafe fn profile_config() -> ConfigHandle {
     obs_31_or_later,
     deprecated(note = "Use app_config or user_config (OBS 31+)")
 )]
+#[must_use]
 pub unsafe fn global_config() -> ConfigHandle {
     unsafe { obs_frontend_get_global_config() }
 }
@@ -526,6 +548,7 @@ pub unsafe fn global_config() -> ConfigHandle {
 ///
 /// Same as [`profile_config`].
 #[cfg(obs_31_or_later)]
+#[must_use]
 pub unsafe fn app_config() -> ConfigHandle {
     unsafe { obs_frontend_get_app_config() }
 }
@@ -536,6 +559,7 @@ pub unsafe fn app_config() -> ConfigHandle {
 ///
 /// Same as [`profile_config`].
 #[cfg(obs_31_or_later)]
+#[must_use]
 pub unsafe fn user_config() -> ConfigHandle {
     unsafe { obs_frontend_get_user_config() }
 }
@@ -545,6 +569,7 @@ pub unsafe fn user_config() -> ConfigHandle {
 // ---------------------------------------------------------------------------
 
 /// Whether the current OBS theme is dark-mode.
+#[must_use]
 pub fn is_theme_dark() -> bool {
     unsafe { obs_frontend_is_theme_dark() }
 }
@@ -558,7 +583,7 @@ pub fn take_screenshot() {
 
 /// Captures a screenshot of just the given source.
 pub fn take_source_screenshot(source: &SourceRef) {
-    unsafe { obs_frontend_take_source_screenshot(source.as_ptr() as *mut _) }
+    unsafe { obs_frontend_take_source_screenshot(source.as_ptr().cast_mut()) }
 }
 
 /// Path to the most recently captured screenshot in this session.
@@ -587,7 +612,7 @@ pub fn open_projector(
             monitor as c_int,
             geom.as_ptr(),
             name.as_ptr(),
-        )
+        );
     };
     Ok(())
 }
@@ -600,23 +625,23 @@ pub fn reset_video() {
 
 /// Opens the source-properties dialog for the given source.
 pub fn open_source_properties(source: &SourceRef) {
-    unsafe { obs_frontend_open_source_properties(source.as_ptr() as *mut _) }
+    unsafe { obs_frontend_open_source_properties(source.as_ptr().cast_mut()) }
 }
 
 /// Opens the source-filters dialog for the given source.
 pub fn open_source_filters(source: &SourceRef) {
-    unsafe { obs_frontend_open_source_filters(source.as_ptr() as *mut _) }
+    unsafe { obs_frontend_open_source_filters(source.as_ptr().cast_mut()) }
 }
 
 /// Opens the source-interaction window for the given source (only valid
 /// for sources flagged `OBS_SOURCE_INTERACTION`).
 pub fn open_source_interaction(source: &SourceRef) {
-    unsafe { obs_frontend_open_source_interaction(source.as_ptr() as *mut _) }
+    unsafe { obs_frontend_open_source_interaction(source.as_ptr().cast_mut()) }
 }
 
 /// Opens the transform-edit dialog for the given scene item.
 pub fn open_sceneitem_edit_transform(item: &crate::source::scene::SceneItemRef) {
-    unsafe { obs_frontend_open_sceneitem_edit_transform(item.as_ptr() as *mut _) }
+    unsafe { obs_frontend_open_sceneitem_edit_transform(item.as_ptr().cast_mut()) }
 }
 
 /// Looks up a string in OBS's UI locale.
@@ -624,6 +649,7 @@ pub fn open_sceneitem_edit_transform(item: &crate::source::scene::SceneItemRef) 
 /// Returns `None` if the string is not found. The lookup is case-sensitive
 /// and uses OBS's bundled translations rather than Qt's, so this is
 /// distinct from `QObject::tr`.
+#[must_use]
 pub fn locale_string(key: &str) -> Option<String> {
     let cstr = CString::new(key).ok()?;
     let ptr = unsafe { obs_frontend_get_locale_string(cstr.as_ptr()) };
@@ -668,6 +694,7 @@ pub fn pop_ui_translation() {
 /// The returned [`BorrowedQtPtr`] is valid for the lifetime of the OBS
 /// process. Use [`BorrowedQtPtr::as_ptr`] to obtain a `*mut c_void` for
 /// your `cxx-qt` (or other) Qt binding.
+#[must_use]
 pub fn main_window() -> Option<BorrowedQtPtr<'static>> {
     unsafe { BorrowedQtPtr::from_raw(obs_frontend_get_main_window()) }
 }
@@ -676,12 +703,14 @@ pub fn main_window() -> Option<BorrowedQtPtr<'static>> {
 /// `NSWindow*` on macOS, `xcb_window_t` / `wl_surface*` on Linux.
 ///
 /// Returns `None` if the frontend is not initialized.
+#[must_use]
 pub fn main_window_handle() -> Option<BorrowedQtPtr<'static>> {
     unsafe { BorrowedQtPtr::from_raw(obs_frontend_get_main_window_handle()) }
 }
 
 /// Pointer to the OBS system tray icon (`QSystemTrayIcon*`), or `None`
 /// if OBS is configured without a tray.
+#[must_use]
 pub fn system_tray() -> Option<BorrowedQtPtr<'static>> {
     unsafe { BorrowedQtPtr::from_raw(obs_frontend_get_system_tray()) }
 }
@@ -724,14 +753,14 @@ pub fn add_tools_menu_item<F: FnMut() + 'static>(
         obs_sys_rs::obs_frontend_add_tools_menu_item(
             cstr.as_ptr(),
             Some(tools_menu_thunk),
-            raw as *mut c_void,
-        )
+            raw.cast::<c_void>(),
+        );
     };
     Ok(())
 }
 
 unsafe extern "C" fn tools_menu_thunk(data: *mut c_void) {
-    let cb = unsafe { &mut *(data as *mut Box<dyn FnMut()>) };
+    let cb = unsafe { &mut *data.cast::<Box<dyn FnMut()>>() };
     cb();
 }
 
@@ -809,6 +838,6 @@ pub(crate) unsafe fn take_bfree_string(ptr: *mut c_char) -> Option<String> {
     let s = unsafe { CStr::from_ptr(ptr) }
         .to_string_lossy()
         .into_owned();
-    unsafe { bfree(ptr as *mut c_void) };
+    unsafe { bfree(ptr.cast::<c_void>()) };
     Some(s)
 }

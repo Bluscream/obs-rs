@@ -11,6 +11,7 @@ use std::{
 /// # Safety
 /// `ptr` must be null or point to a valid nul-terminated C string that
 /// remains live for the duration of the call.
+#[must_use]
 pub unsafe fn cstring_from_ptr(ptr: *const c_char) -> Option<CString> {
     if ptr.is_null() {
         None
@@ -31,6 +32,7 @@ pub fn cstring_strip_nuls(bytes: impl Into<Vec<u8>>) -> CString {
 
 /// Lossily converts a path into a [`CString`]. Non-UTF-8 sequences become
 /// U+FFFD and any interior nul bytes are stripped (see [`cstring_strip_nuls`]).
+#[must_use]
 pub fn cstring_from_path(p: &Path) -> CString {
     cstring_strip_nuls(p.to_string_lossy().into_owned())
 }

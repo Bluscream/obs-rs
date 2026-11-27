@@ -50,7 +50,7 @@ pub struct InputCapture {
 }
 
 impl InputCapture {
-    /// Creates a new InputCapture instance
+    /// Creates a new `InputCapture` instance
     pub fn new() -> Result<Self, InputCaptureError> {
         #[cfg(target_os = "windows")]
         let inner = windows::WindowsInputCapture::new()?;
@@ -72,7 +72,7 @@ impl InputCapture {
     }
 
     /// Polls for new input events.
-    /// This method should be called periodically (e.g. in video_tick).
+    /// This method should be called periodically (e.g. in `video_tick`).
     /// Returns a list of events that occurred since the last poll.
     pub fn poll(&mut self) -> Vec<InputEvent> {
         self.inner.poll()
@@ -123,7 +123,7 @@ mod x11 {
 
 #[cfg(all(target_os = "linux", feature = "wayland"))]
 mod wayland {
-    use super::*;
+    use super::{InputCaptureError, InputEvent};
     use evdev::{Device, EventType, KeyCode};
     use std::os::unix::io::AsRawFd;
 
@@ -207,8 +207,8 @@ mod wayland {
                                 // For key events, the code is the key code
                                 let key_code = ev.code();
                                 let event = match ev.value() {
-                                    1 => Some(InputEvent::KeyPress(key_code as u32)),
-                                    0 => Some(InputEvent::KeyRelease(key_code as u32)),
+                                    1 => Some(InputEvent::KeyPress(u32::from(key_code))),
+                                    0 => Some(InputEvent::KeyRelease(u32::from(key_code))),
                                     _ => None, // Ignore repeat events (value=2)
                                 };
 

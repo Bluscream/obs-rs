@@ -179,22 +179,25 @@ impl SourceRef {
     }
 
     /// Looks up a public source by UUID (`obs_get_source_by_uuid`).
+    #[must_use]
     pub fn by_uuid(uuid: &CStr) -> Option<Self> {
         unsafe { Self::from_raw_unchecked(obs_get_source_by_uuid(uuid.as_ptr())) }
     }
 
     /// Looks up a public source by name (`obs_get_source_by_name`).
+    #[must_use]
     pub fn by_name(name: &CStr) -> Option<Self> {
         unsafe { Self::from_raw_unchecked(obs_get_source_by_name(name.as_ptr())) }
     }
 
     /// Returns the registered identifier of every input source type, in
     /// registration order (`obs_enum_input_types`).
+    #[must_use]
     pub fn input_types() -> Vec<CString> {
         let mut types = Vec::new();
         let mut id = std::ptr::null();
         for idx in 0.. {
-            if !unsafe { obs_enum_input_types(idx, &mut id) } {
+            if !unsafe { obs_enum_input_types(idx, &raw mut id) } {
                 break;
             }
             types.extend(unsafe { cstring_from_ptr(id) });
@@ -232,6 +235,7 @@ impl SourceRef {
     }
 
     /// Returns whether this source is a scene group.
+    #[must_use]
     pub fn is_group(&self) -> bool {
         unsafe { obs_source_is_group(self.inner) }
     }
@@ -256,32 +260,38 @@ impl SourceRef {
     ///
     /// Derived from the underlying pointer; identical for any two
     /// [`SourceRef`]s pointing at the same OBS source.
+    #[must_use]
     pub fn id(&self) -> usize {
         self.inner as usize
     }
 
     /// Returns the source's pre-scale width, in pixels.
+    #[must_use]
     pub fn get_base_width(&self) -> u32 {
         unsafe { obs_source_get_base_width(self.inner) }
     }
 
     /// Returns the source's pre-scale height, in pixels.
+    #[must_use]
     pub fn get_base_height(&self) -> u32 {
         unsafe { obs_source_get_base_height(self.inner) }
     }
 
     /// Returns whether the source is currently visible in any scene.
+    #[must_use]
     pub fn showing(&self) -> bool {
         unsafe { obs_source_showing(self.inner) }
     }
 
     /// Returns whether the source is currently rendered to the program
     /// output.
+    #[must_use]
     pub fn active(&self) -> bool {
         unsafe { obs_source_active(self.inner) }
     }
 
     /// Returns whether the source is enabled.
+    #[must_use]
     pub fn enabled(&self) -> bool {
         unsafe { obs_source_enabled(self.inner) }
     }
@@ -316,11 +326,13 @@ impl SourceRef {
     }
 
     /// Returns the source's render width, in pixels.
+    #[must_use]
     pub fn width(&self) -> u32 {
         unsafe { obs_source_get_width(self.inner) }
     }
 
     /// Returns the source's render height, in pixels.
+    #[must_use]
     pub fn height(&self) -> u32 {
         unsafe { obs_source_get_height(self.inner) }
     }
@@ -361,11 +373,13 @@ impl SourceRef {
     }
 
     /// Returns the total duration of the current media, in milliseconds.
+    #[must_use]
     pub fn media_duration(&self) -> i64 {
         unsafe { obs_source_media_get_duration(self.inner) }
     }
 
     /// Returns the current playback position, in milliseconds.
+    #[must_use]
     pub fn media_time(&self) -> i64 {
         unsafe { obs_source_media_get_time(self.inner) }
     }
@@ -380,6 +394,7 @@ impl SourceRef {
     /// # Panics
     ///
     /// Panics if libobs reports an unrecognized state value.
+    #[must_use]
     pub fn media_state(&self) -> MediaState {
         let ret = unsafe { obs_source_media_get_state(self.inner) };
         MediaState::from_raw(ret).expect("Invalid media state value")
@@ -501,6 +516,7 @@ impl SourceInfo {
     /// Ownership of the heap allocation is transferred to the caller; in
     /// normal use this is performed by
     /// [`LoadContext`](crate::module::LoadContext) at module unload.
+    #[must_use]
     pub fn into_raw(self) -> *mut obs_source_info {
         Box::into_raw(self.info)
     }
@@ -570,6 +586,7 @@ impl<D: Sourceable> SourceInfoBuilder<D> {
     /// `OBS_SOURCE_VIDEO`).
     ///
     /// [`LoadContext::register_source`]: crate::module::LoadContext::register_source
+    #[must_use]
     pub fn build(mut self) -> SourceInfo {
         if self.info.video_render.is_some() {
             self.info.output_flags |= OBS_SOURCE_VIDEO;
@@ -598,6 +615,7 @@ impl<D: Sourceable> SourceInfoBuilder<D> {
     }
 
     /// Sets the icon shown in the OBS source-picker UI.
+    #[must_use]
     pub fn with_icon(mut self, icon: Icon) -> Self {
         self.info.icon_type = icon.into();
         self
@@ -608,6 +626,7 @@ impl<D: Sourceable> SourceInfoBuilder<D> {
     /// [`SourceRef::as_async_video`] and push frames via
     /// [`AsyncVideoSource::output_video`]. Async sources must NOT also
     /// implement `VideoRenderSource`.
+    #[must_use]
     pub fn enable_async_video(mut self) -> Self {
         self.info.output_flags |= OBS_SOURCE_ASYNC_VIDEO;
         self
@@ -616,6 +635,7 @@ impl<D: Sourceable> SourceInfoBuilder<D> {
     /// Mark this source as an audio input (sets `OBS_SOURCE_AUDIO`). Required
     /// to use [`SourceRef::as_async_audio`] and push samples via
     /// [`AsyncAudioSource::output_audio`].
+    #[must_use]
     pub fn enable_async_audio(mut self) -> Self {
         self.info.output_flags |= OBS_SOURCE_AUDIO;
         self

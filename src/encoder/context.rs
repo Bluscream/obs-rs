@@ -49,6 +49,7 @@ impl<'a> EncoderFrame<'a> {
     ///
     /// Prefer [`plane`](Self::plane) when you can compute the plane size
     /// up front.
+    #[must_use]
     pub fn plane_ptr(&self, idx: usize) -> *const u8 {
         self.raw.data[idx]
     }
@@ -64,22 +65,26 @@ impl<'a> EncoderFrame<'a> {
     /// `len` must not exceed the plane's actual length, and no other live
     /// reference may alias this region for the lifetime of the returned
     /// slice.
+    #[must_use]
     pub unsafe fn plane(&self, idx: usize, len: usize) -> &'a [u8] {
         std::slice::from_raw_parts(self.raw.data[idx], len)
     }
 
     /// Returns the row stride in bytes for plane `idx`.
+    #[must_use]
     pub fn linesize(&self, idx: usize) -> u32 {
         self.raw.linesize[idx]
     }
 
     /// Returns the number of audio frames in this buffer (audio only).
+    #[must_use]
     pub fn frames(&self) -> u32 {
         self.raw.frames
     }
 
     /// Returns the presentation timestamp of this frame, in the encoder's
     /// timebase.
+    #[must_use]
     pub fn pts(&self) -> i64 {
         self.raw.pts
     }
@@ -209,6 +214,7 @@ impl<'a> EncodedPacketView<'a> {
     }
 
     /// Returns the encoded payload bytes.
+    #[must_use]
     pub fn data(&self) -> &'a [u8] {
         // SAFETY: raw.data + raw.size is the encoder's owned buffer; valid for
         // the lifetime of this view.
@@ -216,42 +222,50 @@ impl<'a> EncodedPacketView<'a> {
     }
 
     /// Returns the presentation timestamp.
+    #[must_use]
     pub fn pts(&self) -> i64 {
         self.raw.pts
     }
 
     /// Returns the decode timestamp.
+    #[must_use]
     pub fn dts(&self) -> i64 {
         self.raw.dts
     }
 
     /// Returns whether this packet is marked as a keyframe.
+    #[must_use]
     pub fn keyframe(&self) -> bool {
         self.raw.keyframe
     }
 
     /// Returns the muxing priority.
+    #[must_use]
     pub fn priority(&self) -> i32 {
         self.raw.priority
     }
 
     /// Returns the priority used by congestion-based packet drop.
+    #[must_use]
     pub fn drop_priority(&self) -> i32 {
         self.raw.drop_priority
     }
 
     /// Returns the track index this packet belongs to.
+    #[must_use]
     pub fn track_idx(&self) -> usize {
         self.raw.track_idx
     }
 
     /// Returns the timebase as a `(numerator, denominator)` pair.
+    #[must_use]
     pub fn timebase(&self) -> (i32, i32) {
         (self.raw.timebase_num, self.raw.timebase_den)
     }
 
     /// Returns whether this packet is audio or video, or `None` if the
     /// underlying value does not correspond to a known encoder type.
+    #[must_use]
     pub fn packet_type(&self) -> Option<EncoderType> {
         match self.raw.type_ {
             obs_sys_rs::obs_encoder_type_OBS_ENCODER_VIDEO => Some(EncoderType::Video),

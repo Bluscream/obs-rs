@@ -134,6 +134,7 @@ impl ServiceInfo {
     /// must later reclaim it via `Box::from_raw`. In normal use this is
     /// performed by [`LoadContext`](crate::module::LoadContext) at module
     /// unload.
+    #[must_use]
     pub unsafe fn into_raw(self) -> *mut obs_service_info {
         Box::into_raw(self.info)
     }
@@ -190,6 +191,7 @@ impl<D: Serviceable> ServiceInfoBuilder<D> {
     /// [`LoadContext::register_service`].
     ///
     /// [`LoadContext::register_service`]: crate::module::LoadContext::register_service
+    #[must_use]
     pub fn build(self) -> ServiceInfo {
         ServiceInfo {
             info: Box::new(self.info),

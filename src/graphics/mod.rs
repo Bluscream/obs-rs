@@ -103,6 +103,7 @@ impl GraphicsEffect {
     /// `value` is the effect's source text; `name` is the identifier
     /// used in compiler diagnostics. Returns `None` if compilation
     /// fails.
+    #[must_use]
     pub fn from_effect_string(value: &CStr, name: &CStr) -> Option<Self> {
         let raw = GraphicsGuard::with_enter(|| unsafe {
             gs_effect_create(value.as_ptr(), name.as_ptr(), std::ptr::null_mut())
@@ -125,10 +126,10 @@ impl GraphicsEffect {
     ) -> Option<T> {
         unsafe {
             let pointer = gs_effect_get_param_by_name(self.raw, name.as_ptr());
-            if !pointer.is_null() {
-                T::try_from(GraphicsEffectParam::from_raw(pointer)).ok()
-            } else {
+            if pointer.is_null() {
                 None
+            } else {
+                T::try_from(GraphicsEffectParam::from_raw(pointer)).ok()
             }
         }
     }
@@ -140,6 +141,7 @@ impl GraphicsEffect {
     /// Mutating effect state behind libobs's back can leave the graphics
     /// pipeline in an inconsistent state. The pointer must not be released
     /// by the caller.
+    #[must_use]
     pub unsafe fn as_ptr(&self) -> *mut gs_effect_t {
         self.raw
     }
@@ -183,7 +185,7 @@ impl GraphicsEffectParam {
     /// concurrently from outside the wrapper.
     pub unsafe fn from_raw(raw: *mut gs_eparam_t) -> Self {
         let mut info = gs_effect_param_info::default();
-        gs_effect_get_param_info(raw, &mut info);
+        gs_effect_get_param_info(raw, &raw mut info);
 
         let shader_type = ShaderParamType::from_raw(info.type_).unwrap();
         let name = CString::from(CStr::from_ptr(info.name))
@@ -192,12 +194,13 @@ impl GraphicsEffectParam {
 
         Self {
             raw,
-            shader_type,
             name,
+            shader_type,
         }
     }
 
     /// Returns the parameter's declared name.
+    #[must_use]
     pub fn get_name(&self) -> &str {
         &self.name
     }
@@ -234,7 +237,7 @@ impl_graphics_effects! {
 impl GraphicsEffectVec2Param {
     pub fn set_vec2(&mut self, _context: &GraphicsEffectContext, value: &Vec2) {
         unsafe {
-            gs_effect_set_vec2(self.effect.raw, &value.raw);
+            gs_effect_set_vec2(self.effect.raw, &raw const value.raw);
         }
     }
 }
@@ -288,6 +291,7 @@ pub struct GraphicsSamplerInfo {
 impl GraphicsSamplerInfo {
     /// Creates a new sampler description with clamp wrapping on every
     /// axis and point filtering.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             info: gs_sampler_info {
@@ -302,24 +306,28 @@ impl GraphicsSamplerInfo {
     }
 
     /// Sets the wrap mode for the U axis.
+    #[must_use]
     pub fn with_address_u(mut self, mode: GraphicsAddressMode) -> Self {
         self.info.address_u = mode.as_raw();
         self
     }
 
     /// Sets the wrap mode for the V axis.
+    #[must_use]
     pub fn with_address_v(mut self, mode: GraphicsAddressMode) -> Self {
         self.info.address_v = mode.as_raw();
         self
     }
 
     /// Sets the wrap mode for the W axis.
+    #[must_use]
     pub fn with_address_w(mut self, mode: GraphicsAddressMode) -> Self {
         self.info.address_w = mode.as_raw();
         self
     }
 
     /// Sets the texture filter mode.
+    #[must_use]
     pub fn with_filter(mut self, mode: GraphicsSampleFilter) -> Self {
         self.info.filter = mode.as_raw();
         self
@@ -342,7 +350,8 @@ pub struct GraphicsSamplerState {
 
 impl From<GraphicsSamplerInfo> for GraphicsSamplerState {
     fn from(info: GraphicsSamplerInfo) -> GraphicsSamplerState {
-        let raw = GraphicsGuard::with_enter(|| unsafe { gs_samplerstate_create(&info.info) });
+        let raw =
+            GraphicsGuard::with_enter(|| unsafe { gs_samplerstate_create(&raw const info.info) });
         GraphicsSamplerState { raw }
     }
 }
@@ -588,6 +597,7 @@ pub struct GraphicsTexture {
 impl GraphicsTexture {
     /// Allocates a new dynamic texture with the given dimensions and
     /// pixel format.
+    #[must_use]
     pub fn new(width: u32, height: u32, format: GraphicsColorFormat) -> Self {
         let raw = GraphicsGuard::with_enter(|| unsafe {
             gs_texture_create(width, height, format.as_raw(), 1, null_mut(), GS_DYNAMIC)
@@ -597,12 +607,14 @@ impl GraphicsTexture {
 
     /// Returns the texture height, in pixels.
     #[inline]
+    #[must_use]
     pub fn height(&self) -> u32 {
         GraphicsGuard::with_enter(|| unsafe { gs_texture_get_height(self.raw) })
     }
 
     /// Returns the texture width, in pixels.
     #[inline]
+    #[must_use]
     pub fn width(&self) -> u32 {
         GraphicsGuard::with_enter(|| unsafe { gs_texture_get_width(self.raw) })
     }
@@ -637,6 +649,7 @@ impl GraphicsTexture {
     }
 
     /// Returns the underlying `gs_texture_t*`.
+    #[must_use]
     pub fn as_ptr(&self) -> *mut gs_texture_t {
         self.raw
     }
@@ -667,7 +680,7 @@ impl<'tex> MappedTexture<'tex> {
         let mut ptr: *mut u8 = ptr::null_mut();
         let mut linesize = 0u32;
         let map_result = GraphicsGuard::with_enter(|| unsafe {
-            gs_texture_map(tex.as_ptr(), &mut ptr, &mut linesize)
+            gs_texture_map(tex.as_ptr(), &raw mut ptr, &raw mut linesize)
         });
         if !map_result {
             return Err(Error::ObsError(-1));
@@ -678,6 +691,7 @@ impl<'tex> MappedTexture<'tex> {
 
     /// Returns a raw pointer to the start of the mapped pixel data.
     #[inline]
+    #[must_use]
     pub fn as_ptr(&self) -> *const u8 {
         self.ptr
     }
@@ -691,12 +705,14 @@ impl<'tex> MappedTexture<'tex> {
 
     /// Returns the texture width, in pixels.
     #[inline]
+    #[must_use]
     pub fn width(&self) -> u32 {
         self.tex.width()
     }
 
     /// Returns the texture height, in pixels.
     #[inline]
+    #[must_use]
     pub fn height(&self) -> u32 {
         self.tex.height()
     }
