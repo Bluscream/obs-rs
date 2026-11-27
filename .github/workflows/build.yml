@@ -1,24 +1,26 @@
 name: Build OBS Plugins
 
 on:
-  push:
-    branches:
-      - master
-    paths-ignore:
-      - "**/*.md"
-      - LICENSE
-      - .gitignore
-      - .envrc.template
-      - scripts/**
-  pull_request:
-    branches:
-      - master
-    paths-ignore:
-      - "**/*.md"
-      - LICENSE
-      - .gitignore
-      - .envrc.template
-      - scripts/**
+  workflow_dispatch:
+  # Disabled: workflows do not run under this account; uncomment if you fork this repository.
+  # push:
+  #   branches:
+  #     - master
+  #   paths-ignore:
+  #     - "**/*.md"
+  #     - LICENSE
+  #     - .gitignore
+  #     - .envrc.template
+  #     - scripts/**
+  # pull_request:
+  #   branches:
+  #     - master
+  #   paths-ignore:
+  #     - "**/*.md"
+  #     - LICENSE
+  #     - .gitignore
+  #     - .envrc.template
+  #     - scripts/**
 
 jobs:
   cargo_fmt:
