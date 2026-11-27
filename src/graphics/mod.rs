@@ -38,6 +38,7 @@ use obs_sys_rs::{
     obs_source_draw, vec2, vec3, vec4,
 };
 use paste::item;
+use std::rc::Rc;
 use std::{
     ffi::{CStr, CString},
     ptr,
@@ -94,7 +95,19 @@ native_enum!(ShaderParamType, gs_shader_param_type {
 /// [`GraphicsEffect::from_effect_string`]; access individual parameters
 /// via [`GraphicsEffect::get_effect_param_by_name`].
 pub struct GraphicsEffect {
-    raw: *mut gs_effect_t,
+    handle: Rc<EffectHandle>,
+}
+
+/// Owns the `gs_effect_t`; shared by the effect and every parameter looked
+/// up on it, so the effect outlives all of them.
+struct EffectHandle(*mut gs_effect_t);
+
+impl Drop for EffectHandle {
+    fn drop(&mut self) {
+        GraphicsGuard::with_enter(|| unsafe {
+            gs_effect_destroy(self.0);
+        });
+    }
 }
 
 impl GraphicsEffect {
@@ -111,7 +124,9 @@ impl GraphicsEffect {
         if raw.is_null() {
             None
         } else {
-            Some(Self { raw })
+            Some(Self {
+                handle: Rc::new(EffectHandle(raw)),
+            })
         }
     }
 
@@ -125,11 +140,13 @@ impl GraphicsEffect {
         name: &CStr,
     ) -> Option<T> {
         unsafe {
-            let pointer = gs_effect_get_param_by_name(self.raw, name.as_ptr());
+            let pointer = gs_effect_get_param_by_name(self.handle.0, name.as_ptr());
             if pointer.is_null() {
                 None
             } else {
-                T::try_from(GraphicsEffectParam::from_raw(pointer)).ok()
+                let mut param = GraphicsEffectParam::from_raw(pointer);
+                param.effect = Some(Rc::clone(&self.handle));
+                T::try_from(param).ok()
             }
         }
     }
@@ -143,15 +160,7 @@ impl GraphicsEffect {
     /// by the caller.
     #[must_use]
     pub unsafe fn as_ptr(&self) -> *mut gs_effect_t {
-        self.raw
-    }
-}
-
-impl Drop for GraphicsEffect {
-    fn drop(&mut self) {
-        GraphicsGuard::with_enter(|| unsafe {
-            gs_effect_destroy(self.raw);
-        });
+        self.handle.0
     }
 }
 
@@ -169,10 +178,15 @@ pub enum GraphicsEffectParamConversionError {
 /// shader type. Convert it to a typed wrapper (e.g.
 /// [`GraphicsEffectVec2Param`], [`GraphicsEffectTextureParam`]) before
 /// reading or writing values.
+///
+/// A parameter obtained from [`GraphicsEffect::get_effect_param_by_name`]
+/// keeps its effect alive, so it stays valid after the `GraphicsEffect`
+/// itself is dropped.
 pub struct GraphicsEffectParam {
     raw: *mut gs_eparam_t,
     name: String,
     shader_type: ShaderParamType,
+    effect: Option<Rc<EffectHandle>>,
 }
 
 impl GraphicsEffectParam {
@@ -197,6 +211,7 @@ impl GraphicsEffectParam {
             raw,
             name,
             shader_type,
+            effect: None,
         }
     }
 
