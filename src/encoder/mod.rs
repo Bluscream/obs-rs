@@ -216,6 +216,10 @@ impl EncoderRef {
     ///
     /// The encoder is not bound to any output or video until
     /// [`set_video`](Self::set_video) and an output binding are made.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_video_encoder_create` fails and returns null.
     pub fn new_video(id: &CStr, name: &CStr, settings: Option<&DataObj<'_>>) -> Result<Self> {
         let settings = settings.map_or(null_mut(), |data| unsafe { data.as_ptr_mut() });
         let raw =
@@ -226,6 +230,10 @@ impl EncoderRef {
 
     /// Creates a new, privately owned audio encoder of the registered type
     /// `id` for audio mixer `mixer_idx` (`obs_audio_encoder_create`).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_audio_encoder_create` returns null.
     pub fn new_audio(
         id: &CStr,
         name: &CStr,
@@ -306,6 +314,10 @@ impl EncoderRef {
 
     /// Returns the user-visible name of the encoder instance, as set by the
     /// caller of `obs_encoder_create`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_encoder_get_name` returns null.
     pub fn name(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_encoder_get_name(self.inner)) }
             .ok_or(Error::NulPointer("obs_encoder_get_name"))
@@ -313,6 +325,10 @@ impl EncoderRef {
 
     /// Returns the registered identifier for this encoder type
     /// (matches [`Encodable::get_id`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_encoder_get_id` returns null.
     pub fn id(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_encoder_get_id(self.inner)) }
             .ok_or(Error::NulPointer("obs_encoder_get_id"))
@@ -320,6 +336,10 @@ impl EncoderRef {
 
     /// Returns the codec name produced by this encoder
     /// (matches [`Encodable::get_codec`]).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_encoder_get_codec` returns null.
     pub fn codec(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_encoder_get_codec(self.inner)) }
             .ok_or(Error::NulPointer("obs_encoder_get_codec"))

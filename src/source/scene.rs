@@ -119,6 +119,10 @@ impl SceneRef {
     }
 
     /// Returns the user-visible name of the scene.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`](crate::Error::NulPointer) if `obs_source_get_name` returns null.
     pub fn name(&self) -> Result<CString> {
         self.as_source().name()
     }

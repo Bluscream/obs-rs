@@ -62,6 +62,10 @@ impl OutputRef {
     /// [`Outputable::get_id`](super::traits::Outputable::get_id)),
     /// `name` is the user-visible instance name, and `settings` are the
     /// initial settings passed to the output's `create` callback.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_output_create` fails and returns null.
     pub fn new(id: &CStr, name: &CStr, settings: Option<DataObj<'_>>) -> Result<Self> {
         let settings = match settings {
             Some(data) => unsafe { data.as_ptr_mut() },
@@ -110,12 +114,20 @@ impl OutputRef {
     }
 
     /// Returns the registered identifier of this output's type.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_output_get_id` returns null.
     pub fn output_id(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_output_get_id(self.inner)) }
             .ok_or(Error::NulPointer("obs_output_get_id"))
     }
 
     /// Returns the user-visible name of the output instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_output_get_name` returns null.
     pub fn name(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_output_get_name(self.inner)) }
             .ok_or(Error::NulPointer("obs_output_get_name"))

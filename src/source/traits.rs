@@ -36,6 +36,11 @@ pub trait Sourceable: Sized {
     /// Constructs a new source instance.
     ///
     /// Called by OBS each time a new source of this type is created.
+    ///
+    /// # Errors
+    ///
+    /// Return a [`CreateError`] if the source cannot be set up; the error is logged and
+    /// the create callback reports failure to OBS by returning null.
     fn create(
         create: &mut CreatableSourceContext<Self>,
         source: SourceRef,

@@ -204,6 +204,10 @@ pub fn recording_split_file() -> bool {
 /// `name` may be `None` to use the default chapter name (an incrementing
 /// number). Returns `false` if no recording is active or the output does
 /// not support chapter markers.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn recording_add_chapter(name: Option<&str>) -> Result<bool, std::ffi::NulError> {
     let cstr = name.map(CString::new).transpose()?;
     let ptr = cstr.as_ref().map_or(std::ptr::null(), |s| s.as_ptr());
@@ -408,6 +412,10 @@ pub fn current_scene_collection() -> Option<String> {
 }
 
 /// Switches to the named scene collection.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn set_current_scene_collection(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
     unsafe { obs_frontend_set_current_scene_collection(cstr.as_ptr()) };
@@ -430,6 +438,10 @@ pub fn current_profile_path() -> Option<PathBuf> {
 }
 
 /// Switches to the named profile.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn set_current_profile(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
     unsafe { obs_frontend_set_current_profile(cstr.as_ptr()) };
@@ -437,6 +449,10 @@ pub fn set_current_profile(name: &str) -> Result<(), std::ffi::NulError> {
 }
 
 /// Creates a new empty profile with the given name.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn create_profile(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
     unsafe { obs_sys_rs::obs_frontend_create_profile(cstr.as_ptr()) };
@@ -444,6 +460,10 @@ pub fn create_profile(name: &str) -> Result<(), std::ffi::NulError> {
 }
 
 /// Duplicates the current profile under a new name.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn duplicate_profile(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
     unsafe { obs_sys_rs::obs_frontend_duplicate_profile(cstr.as_ptr()) };
@@ -452,6 +472,10 @@ pub fn duplicate_profile(name: &str) -> Result<(), std::ffi::NulError> {
 
 /// Deletes the named profile. Has no effect if the profile is currently
 /// active.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn delete_profile(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
     unsafe { obs_sys_rs::obs_frontend_delete_profile(cstr.as_ptr()) };
@@ -597,6 +621,10 @@ pub fn last_screenshot() -> Option<PathBuf> {
 /// `"Multiview"` (case-sensitive). `monitor` selects a monitor by index, or
 /// `-1` to use a windowed projector. `geometry` is a Qt
 /// `QByteArray::toBase64()` window-geometry string, or empty for default.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `kind`, `geometry` or `name` contains an interior NUL byte.
 pub fn open_projector(
     kind: &str,
     monitor: i32,
@@ -725,6 +753,10 @@ pub fn system_tray() -> Option<BorrowedQtPtr<'static>> {
 /// Returns `Ok(None)` if OBS is not yet initialized (the frontend
 /// returned a null pointer); callers should typically defer registration
 /// until [`Event::FinishedLoading`].
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn add_tools_menu_qaction(
     name: &str,
 ) -> Result<Option<BorrowedQtPtr<'static>>, std::ffi::NulError> {
@@ -740,6 +772,10 @@ pub fn add_tools_menu_qaction(
 /// lifetime of the process and provides no removal API. Returning a
 /// handle that could free the closure on drop would create a
 /// use-after-free hazard, so this function returns `()`.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn add_tools_menu_item<F: FnMut() + 'static>(
     name: &str,
     callback: F,
@@ -788,6 +824,10 @@ unsafe extern "C" fn tools_menu_thunk(data: *mut c_void) {
 /// let owned = unsafe { OwnedQtPtr::from_smart_ptr(raw, dock) };
 /// add_dock_by_id("plugin-dock", "Plugin Dock", owned)?;
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `id` or `title` contains an interior NUL byte.
 pub fn add_dock_by_id(
     id: &str,
     title: &str,
@@ -802,6 +842,10 @@ pub fn add_dock_by_id(
 
 /// Removes a dock previously added with [`add_dock_by_id`] /
 /// [`add_custom_qdock`].
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `id` contains an interior NUL byte.
 pub fn remove_dock(id: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(id)?;
     unsafe { obs_sys_rs::obs_frontend_remove_dock(cstr.as_ptr()) };
@@ -814,6 +858,10 @@ pub fn remove_dock(id: &str) -> Result<(), std::ffi::NulError> {
 /// you've subclassed `QDockWidget` (or otherwise constructed one with
 /// custom title-bar / behavior) and want OBS to install it directly,
 /// rather than letting OBS wrap a plain `QWidget` for you.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `id` contains an interior NUL byte.
 pub fn add_custom_qdock(id: &str, dock: OwnedQtPtr) -> Result<bool, std::ffi::NulError> {
     let id = CString::new(id)?;
     Ok(unsafe { obs_sys_rs::obs_frontend_add_custom_qdock(id.as_ptr(), dock.as_ptr()) })

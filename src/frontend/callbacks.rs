@@ -183,6 +183,10 @@ pub type UndoRedoCallback = unsafe extern "C" fn(data: *const c_char);
 /// add_undo_redo_action("My change", on_undo, on_redo, "{\"v\":1}", "{\"v\":1}", false)
 ///     .expect("nul in data");
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name`, `undo_data` or `redo_data` contains an interior NUL byte.
 pub fn add_undo_redo_action(
     name: &str,
     undo: UndoRedoCallback,

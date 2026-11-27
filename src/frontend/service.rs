@@ -75,6 +75,11 @@ pub fn stream_target() -> Option<StreamTarget> {
 ///
 /// Returns the new service. Fails if `target` contains a nul byte or the
 /// custom service type cannot be created.
+///
+/// # Errors
+///
+/// Returns [`Error::NulError`](crate::Error::NulError) if the server or key contains a NUL byte, or
+/// [`Error::NulPointer`](crate::Error::NulPointer) if OBS cannot create the custom service.
 pub fn set_custom_stream_target(target: &StreamTarget) -> Result<ServiceRef> {
     let settings = custom_service_settings(target)?;
     // Same instance name OBS Studio gives the service it creates itself.

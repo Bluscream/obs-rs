@@ -644,6 +644,10 @@ impl GraphicsTexture {
     /// Returns an RAII [`MappedTexture`] guard; dropping it unmaps the
     /// texture.
     #[inline]
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::ObsError`] if `gs_texture_map` fails.
     pub fn map(&mut self) -> Result<MappedTexture<'_>> {
         MappedTexture::new(self)
     }

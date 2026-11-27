@@ -87,6 +87,11 @@ macro_rules! native_enum {
                     }
                 }
 
+                /// Converts a native value into the matching variant.
+                ///
+                /// # Errors
+                ///
+                /// Returns a `NativeParsingError` if `value` matches no variant.
                 #[allow(non_upper_case_globals)]
                 pub fn from_raw(value: $native_name) -> Result<Self, $crate::native_enum::NativeParsingError> {
                     match value {

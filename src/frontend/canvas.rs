@@ -59,6 +59,10 @@ pub fn canvases() -> Vec<CanvasRef> {
 ///
 /// `video_info` must point at a fully-initialized [`obs_video_info`]
 /// struct. The struct is read but not retained by OBS.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub unsafe fn add_canvas(
     name: &str,
     video_info: &mut obs_video_info,

@@ -51,6 +51,10 @@ pub struct InputCapture {
 
 impl InputCapture {
     /// Creates a new `InputCapture` instance
+    ///
+    /// # Errors
+    ///
+    /// Returns [`InputCaptureError::InitError`] if the platform backend cannot be initialised.
     pub fn new() -> Result<Self, InputCaptureError> {
         #[cfg(target_os = "windows")]
         let inner = windows::WindowsInputCapture::new()?;

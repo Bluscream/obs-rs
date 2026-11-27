@@ -41,6 +41,10 @@ pub enum Error {
 /// [`Result`]s.
 pub trait OptionExt {
     /// Maps `None` to [`Error::NulPointer`] with the given context string.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] carrying `msg` when `self` is `None`.
     fn null_pointer(self, msg: &'static str) -> Result<()>;
 }
 

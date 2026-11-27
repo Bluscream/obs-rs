@@ -37,6 +37,11 @@ pub trait Encodable: Sized {
     /// Called by OBS each time a new encoder of this type is created.
     /// `encoder` is a reference to the freshly-allocated `obs_encoder_t`
     /// the new instance is associated with.
+    ///
+    /// # Errors
+    ///
+    /// Return a [`CreateError`] if the encoder cannot be set up; the error is logged and
+    /// the create callback reports failure to OBS by returning null.
     fn create(
         ctx: &mut CreatableEncoderContext<Self>,
         encoder: EncoderRef,
@@ -91,6 +96,11 @@ pub trait EncodeEncoder: Sized {
     ///
     /// Return [`EncodeStatus::Received`] to deliver a packet, or
     /// [`EncodeStatus::NotReady`] if the encoder is still buffering.
+    ///
+    /// # Errors
+    ///
+    /// Return an [`EncodeError`] if encoding failed; the error is logged and the callback
+    /// returns `false`, which OBS treats as an encoder failure.
     fn encode(
         &mut self,
         frame: &EncoderFrame<'_>,
@@ -110,6 +120,11 @@ pub trait EncodeTextureEncoder: Sized {
     ///
     /// `lock_key` is the keyed-mutex value the texture was last released
     /// with; write the value to release the texture with into `next_key`.
+    ///
+    /// # Errors
+    ///
+    /// Return an [`EncodeError`] if encoding failed; the error is logged and the callback
+    /// returns `false`, which OBS treats as an encoder failure.
     fn encode_texture(
         &mut self,
         handle: u32,

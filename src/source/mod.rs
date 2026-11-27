@@ -170,6 +170,10 @@ impl SourceRef {
     ///
     /// `settings` are copied into the new source's settings. A public
     /// source is reachable by name and UUID until it is removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_source_create` fails and returns null.
     pub fn create(id: &CStr, name: &CStr, settings: Option<&DataObj<'_>>) -> Result<Self> {
         let settings = settings.map_or(std::ptr::null_mut(), |data| unsafe { data.as_ptr_mut() });
         let raw = unsafe {
@@ -206,6 +210,10 @@ impl SourceRef {
     }
 
     /// Returns the source's UUID, stable across sessions once saved.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_source_get_uuid` returns null.
     pub fn uuid(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_source_get_uuid(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_uuid"))
@@ -218,6 +226,10 @@ impl SourceRef {
     /// without notifying it; use
     /// [`update_source_settings`](Self::update_source_settings) to apply
     /// changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_source_get_settings` fails and returns null.
     pub fn settings(&self) -> Result<DataObj<'static>> {
         unsafe { DataObj::from_raw_unchecked(obs_source_get_settings(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_settings"))
@@ -229,6 +241,10 @@ impl SourceRef {
     /// Private settings are saved with the source but never shown to the
     /// user or passed to the source's callbacks, so plugins can use them to
     /// tag sources they manage. Writes apply directly.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_source_get_private_settings` fails and returns null.
     pub fn private_settings(&self) -> Result<DataObj<'static>> {
         unsafe { DataObj::from_raw_unchecked(obs_source_get_private_settings(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_private_settings"))
@@ -302,12 +318,20 @@ impl SourceRef {
     }
 
     /// Returns the registered identifier of this source's type.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_source_get_id` returns null.
     pub fn source_id(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_source_get_id(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_id"))
     }
 
     /// Returns the user-visible name of this source instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_source_get_name` returns null.
     pub fn name(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_source_get_name(self.inner)) }
             .ok_or(Error::NulPointer("obs_source_get_name"))

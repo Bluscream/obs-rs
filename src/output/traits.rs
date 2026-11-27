@@ -25,6 +25,11 @@ pub trait Outputable: Sized {
     /// Constructs a new output instance.
     ///
     /// Called by OBS each time a new output of this type is created.
+    ///
+    /// # Errors
+    ///
+    /// Return a [`CreateError`] if the output cannot be set up; the error is logged and
+    /// the create callback reports failure to OBS by returning null.
     fn create(
         context: &mut CreatableOutputContext<'_, Self>,
         output: OutputRef,

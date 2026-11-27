@@ -38,6 +38,11 @@ pub struct FaceConfig {
 
 impl FaceConfig {
     pub fn load(path: &Path) -> Result<Self> {
+    /// Loads `config.json` from the face directory `path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `config.json` cannot be read or is not valid JSON for this type.
         let json_path = path.join("config.json");
         let content = fs::read_to_string(&json_path)?;
         Ok(serde_json::from_str(&content)?)
@@ -53,6 +58,11 @@ pub struct ModeListConfig {
 
 impl ModeListConfig {
     pub fn load(path: &Path) -> Result<Self> {
+    /// Loads `config.json` from the mode directory `path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `config.json` cannot be read or is not valid JSON for this type.
         let json_path = path.join("config.json");
         let content = fs::read_to_string(&json_path)?;
         Ok(serde_json::from_str(&content)?)
@@ -126,6 +136,11 @@ pub struct ModeConfig {
 
 impl ModeConfig {
     pub fn load(mode_path: &Path) -> Result<Self> {
+    /// Loads `config.json` from `mode_path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `config.json` cannot be read or is not valid JSON for this type.
         let json_path = mode_path.join("config.json");
         let content = fs::read_to_string(&json_path)?;
         Ok(serde_json::from_str(&content)?)
@@ -143,6 +158,11 @@ pub struct ImageData {
 
 impl ImageData {
     pub fn load(path: &Path) -> Result<Self> {
+    /// Loads the image at `path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`LoadError::InvalidConfig`] if the image cannot be opened or decoded.
         use image::GenericImageView;
 
         let img = image::open(path)
@@ -195,6 +215,11 @@ pub struct LoadedMode {
 
 impl LoadedMode {
     pub fn load(mode_path: &Path, mode_name: &str) -> Result<Self> {
+    /// Loads the mode in `mode_path` and its images.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the mode's `config.json` or one of its images cannot be loaded.
         let config = ModeConfig::load(mode_path)?;
 
         let mut loaded = LoadedMode {
@@ -477,6 +502,10 @@ pub struct Avatar {
     pub available_modes: Vec<String>,
     pub modes: HashMap<String, LoadedMode>,
 
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the config file cannot be read or parsed, or the avatar directory next to it cannot be loaded.
     pub settings: Option<AvatarSettings>,
 }
 
@@ -502,6 +531,10 @@ impl Avatar {
         // 4. Attach settings and correct config path
         avatar.settings = Some(config_file.avatar.settings);
         avatar.config_path = config_path.to_path_buf();
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if `path` does not exist or one of the face/mode configs or images under it cannot be loaded.
 
         Ok(avatar)
     }
@@ -600,6 +633,10 @@ impl AvatarLoader {
     #[must_use]
     pub fn new() -> Self {
         Self {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the avatar is not cached and cannot be loaded from `path`.
             cache: HashMap::new(),
         }
     }
@@ -615,6 +652,10 @@ impl AvatarLoader {
 
         Ok(self.cache.get(&canonical).unwrap())
     }
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the avatar cannot be loaded from `path`.
 
     /// Clear the cache
     pub fn clear_cache(&mut self) {

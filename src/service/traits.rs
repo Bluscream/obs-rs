@@ -27,6 +27,11 @@ pub trait Serviceable: Sized {
     ///
     /// Called by OBS each time a service of this type is created, either
     /// from saved settings or via `obs_service_create`.
+    ///
+    /// # Errors
+    ///
+    /// Return a [`CreateError`] if the service cannot be set up; the error is logged and
+    /// the create callback reports failure to OBS by returning null.
     fn create(
         context: &mut CreatableServiceContext<'_>,
         service: ServiceRef,

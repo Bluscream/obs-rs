@@ -48,6 +48,10 @@ impl Logger {
     ///
     /// Returns [`SetLoggerError`] if another logger has already been
     /// installed.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SetLoggerError`] if another logger has already been installed.
     pub fn init(self) -> Result<(), SetLoggerError> {
         log::set_max_level(self.max_level);
         log::set_boxed_logger(Box::new(self))?;

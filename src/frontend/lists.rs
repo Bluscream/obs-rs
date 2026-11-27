@@ -59,6 +59,10 @@ pub fn profiles() -> Vec<String> {
 
 /// Adds a new (empty) scene collection. Returns `false` if a collection
 /// with that name already exists.
+///
+/// # Errors
+///
+/// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn add_scene_collection(name: &str) -> Result<bool, std::ffi::NulError> {
     let cstr = std::ffi::CString::new(name)?;
     Ok(unsafe { obs_sys_rs::obs_frontend_add_scene_collection(cstr.as_ptr()) })

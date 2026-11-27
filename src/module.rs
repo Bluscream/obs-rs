@@ -310,6 +310,10 @@ impl ModuleRef {
     /// Wraps a raw `obs_module_t*`.
     ///
     /// Returns [`Error::NulPointer`] if `raw` is null.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `raw` is null.
     pub fn from_raw(raw: *mut obs_module_t) -> Result<Self> {
         if raw.is_null() {
             Err(Error::NulPointer("obs_module_t"))
@@ -333,24 +337,40 @@ impl ModuleRef {
 
 impl ModuleRef {
     /// Returns the module's user-visible name.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_get_module_name` returns null.
     pub fn name(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_get_module_name(self.raw)) }
             .ok_or(Error::NulPointer("obs_get_module_name"))
     }
 
     /// Returns the module's user-visible description.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_get_module_description` returns null.
     pub fn description(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_get_module_description(self.raw)) }
             .ok_or(Error::NulPointer("obs_get_module_description"))
     }
 
     /// Returns the module's author string.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_get_module_author` returns null.
     pub fn author(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_get_module_author(self.raw)) }
             .ok_or(Error::NulPointer("obs_get_module_author"))
     }
 
     /// Returns the file name of the loaded module binary.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_get_module_file_name` returns null.
     pub fn file_name(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_get_module_file_name(self.raw)) }
             .ok_or(Error::NulPointer("obs_get_module_file_name"))

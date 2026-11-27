@@ -181,6 +181,10 @@ impl ServiceRef {
     /// [`Serviceable::get_id`](super::traits::Serviceable::get_id)),
     /// `name` is the user-visible instance name, and `settings` are the
     /// initial settings handed to the service's `create` callback.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_service_create` fails and returns null.
     pub fn new(id: &CStr, name: &CStr, settings: Option<DataObj<'_>>) -> Result<Self> {
         let settings = match settings {
             Some(data) => unsafe { data.as_ptr_mut() },
@@ -193,6 +197,10 @@ impl ServiceRef {
     }
 
     /// Creates a private (unnamed, not enumerable) service instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_service_create_private` fails and returns null.
     pub fn new_private(id: &CStr, name: &CStr, settings: Option<DataObj<'_>>) -> Result<Self> {
         let settings = match settings {
             Some(data) => unsafe { data.as_ptr_mut() },
@@ -252,12 +260,20 @@ impl ServiceRef {
     }
 
     /// Returns the registered identifier of this service's type.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_service_get_id` returns null.
     pub fn service_id(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_service_get_id(self.inner)) }
             .ok_or(Error::NulPointer("obs_service_get_id"))
     }
 
     /// Returns the user-visible name of the service instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_service_get_name` returns null.
     pub fn name(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_service_get_name(self.inner)) }
             .ok_or(Error::NulPointer("obs_service_get_name"))
@@ -265,6 +281,10 @@ impl ServiceRef {
 
     /// Returns the libobs internal `type` string for the service. In
     /// practice this matches [`service_id`](Self::service_id).
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulPointer`] if `obs_service_get_type` returns null.
     pub fn type_id(&self) -> Result<CString> {
         unsafe { cstring_from_ptr(obs_service_get_type(self.inner)) }
             .ok_or(Error::NulPointer("obs_service_get_type"))
