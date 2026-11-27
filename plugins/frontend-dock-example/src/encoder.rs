@@ -170,6 +170,12 @@ impl Encodable for TextureEncoder {
     }
 }
 
+impl GetNameEncoder for TextureEncoder {
+    fn get_name() -> &'static CStr {
+        c"Kitchen Sink Texture Encoder (obs-rs)"
+    }
+}
+
 impl EncodeTextureEncoder for TextureEncoder {
     fn encode_texture(
         &mut self,
@@ -208,6 +214,8 @@ pub fn register(load: &mut obs_rs::module::LoadContext) {
     let texture = load
         .create_encoder_builder::<TextureEncoder>()
         .with_caps(EncoderCap::Internal | EncoderCap::PassTexture)
+        // libobs rejects encoders without a name.
+        .enable_get_name()
         .enable_encode_texture()
         .enable_get_sei_data()
         .build();
