@@ -18,9 +18,10 @@ use obs_sys_rs::{
     obs_properties_add_list, obs_properties_add_path, obs_properties_add_text,
     obs_properties_create, obs_properties_destroy, obs_properties_t, obs_property_list_add_float,
     obs_property_list_add_int, obs_property_list_add_string, obs_property_list_insert_float,
-    obs_property_list_insert_int, obs_property_list_insert_string, obs_property_list_item_disable,
-    obs_property_list_item_remove, obs_property_t, obs_text_type, obs_text_type_OBS_TEXT_DEFAULT,
-    obs_text_type_OBS_TEXT_MULTILINE, obs_text_type_OBS_TEXT_PASSWORD, size_t,
+    obs_property_list_insert_int, obs_property_list_insert_string, obs_property_list_item_count,
+    obs_property_list_item_disable, obs_property_list_item_remove, obs_property_t, obs_text_type,
+    obs_text_type_OBS_TEXT_DEFAULT, obs_text_type_OBS_TEXT_MULTILINE,
+    obs_text_type_OBS_TEXT_PASSWORD, size_t,
 };
 
 use std::{
@@ -189,10 +190,13 @@ impl<T: ListType> ListProp<'_, T> {
         unsafe { value.push_into(self.raw, name) };
     }
 
-    /// Inserts an entry at `index`, shifting later entries down.
+    /// Inserts an entry at `index`, shifting later entries down. An index
+    /// past the end appends the entry.
     pub fn insert(&mut self, index: usize, name: &CStr, value: T) {
-        // SAFETY: as for `push`. The index is not checked yet.
-        unsafe { value.insert_into(self.raw, name, index) };
+        // SAFETY: as for `push`.
+        let len = unsafe { obs_property_list_item_count(self.raw) };
+        // SAFETY: as for `push`, and `index` is clamped to the item count.
+        unsafe { value.insert_into(self.raw, name, index.min(len)) };
     }
 
     /// Removes the entry at `index`.
