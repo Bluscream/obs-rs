@@ -270,7 +270,7 @@ impl VideoRef {
     ///
     /// # Safety
     ///
-    /// `pointer` must be null or a `video_t` owned by libobs that outlives the
+    /// `pointer` must be a non-null `video_t` owned by libobs that outlives the
     /// wrapper (libobs's outputs live until `obs_shutdown`).
     pub unsafe fn from_raw(pointer: *mut video_t) -> Self {
         Self { pointer }

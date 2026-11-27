@@ -3,7 +3,6 @@ use std::ffi::CString;
 use crate::hotkey::{Hotkey, HotkeyCallbacks};
 use crate::media::audio::AudioRef;
 use crate::prelude::DataObj;
-use obs_sys_rs::obs_get_audio;
 
 /// Process-global context provided to source callbacks.
 ///
@@ -21,11 +20,9 @@ pub struct VideoRenderContext;
 
 impl GlobalContext {
     /// Invokes `func` with a borrowed reference to the global audio
-    /// output.
-    pub fn with_audio<T, F: FnOnce(&AudioRef) -> T>(&self, func: F) -> T {
-        // SAFETY: libobs owns its main audio output until shutdown.
-        let audio = unsafe { AudioRef::from_raw(obs_get_audio()) };
-        func(&audio)
+    /// output, or returns `None` if audio is not initialised.
+    pub fn with_audio<T, F: FnOnce(&AudioRef) -> T>(&self, func: F) -> Option<T> {
+        AudioRef::main().map(|audio| func(&audio))
     }
 }
 
@@ -79,7 +76,7 @@ impl<'a, D> CreatableSourceContext<'a, D> {
     }
 
     /// Convenience forwarder to [`GlobalContext::with_audio`].
-    pub fn with_audio<T, F: FnOnce(&AudioRef) -> T>(&self, func: F) -> T {
+    pub fn with_audio<T, F: FnOnce(&AudioRef) -> T>(&self, func: F) -> Option<T> {
         self.global.with_audio(func)
     }
 }

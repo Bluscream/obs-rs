@@ -132,7 +132,7 @@ impl AudioRef {
     ///
     /// # Safety
     ///
-    /// `pointer` must be null or a `audio_t` owned by libobs that outlives the
+    /// `pointer` must be a non-null `audio_t` owned by libobs that outlives the
     /// wrapper (libobs's outputs live until `obs_shutdown`).
     pub unsafe fn from_raw(pointer: *mut audio_t) -> Self {
         Self { pointer }

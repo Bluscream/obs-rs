@@ -312,24 +312,24 @@ impl OutputRef {
         unsafe { obs_output_end_data_capture(self.inner) }
     }
 
-    /// Returns the video output bound to this output.
+    /// Returns the video output bound to this output, or `None` if it has
+    /// none.
     #[must_use]
-    pub fn video(&self) -> VideoRef {
-        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
-        // the other arguments are plain values.
+    pub fn video(&self) -> Option<VideoRef> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to.
         let video = unsafe { obs_output_video(self.inner) };
-        // SAFETY: libobs owns the output's video output until shutdown.
-        unsafe { VideoRef::from_raw(video) }
+        // SAFETY: non-null; libobs owns the output's video output until shutdown.
+        (!video.is_null()).then(|| unsafe { VideoRef::from_raw(video) })
     }
 
-    /// Returns the audio output bound to this output.
+    /// Returns the audio output bound to this output, or `None` if it has
+    /// none (for example a video-only output).
     #[must_use]
-    pub fn audio(&self) -> AudioRef {
-        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
-        // the other arguments are plain values.
+    pub fn audio(&self) -> Option<AudioRef> {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to.
         let audio = unsafe { obs_output_audio(self.inner) };
-        // SAFETY: libobs owns the output's audio output until shutdown.
-        unsafe { AudioRef::from_raw(audio) }
+        // SAFETY: non-null; libobs owns the output's audio output until shutdown.
+        (!audio.is_null()).then(|| unsafe { AudioRef::from_raw(audio) })
     }
 
     /// Equivalent to [`set_video_and_audio`](Self::set_video_and_audio).
