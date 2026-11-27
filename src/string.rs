@@ -16,6 +16,8 @@ pub unsafe fn cstring_from_ptr(ptr: *const c_char) -> Option<CString> {
     if ptr.is_null() {
         None
     } else {
+        // SAFETY: `ptr` is non-null (checked above) and, per the caller's contract,
+        // NUL-terminated and live for the call.
         Some(unsafe { CStr::from_ptr(ptr) }.to_owned())
     }
 }

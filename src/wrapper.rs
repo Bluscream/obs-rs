@@ -66,9 +66,14 @@ pub trait PtrWrapper: Sized {
     /// because the object is already being destroyed). The returned
     /// wrapper owns its reference and will release it on drop.
     ///
+    /// For wrappers of types libobs does not reference-count (`DataObj`,
+    /// `DataArray`, `DisplayRef`), `get_ref` is the identity: the wrapper
+    /// then takes over the caller's ownership instead of adding a reference.
+    ///
     /// # Safety
     ///
-    /// `raw` must be null or point to a live libobs object of this type.
+    /// `raw` must be null or point to a live libobs object of this type;
+    /// for the non-refcounted types above, one the caller owns and gives up.
     unsafe fn from_raw(raw: *mut Self::Pointer) -> Option<Self> {
         // SAFETY: the caller guarantees `raw` is null or live; `get_ref` takes
         // the reference that `from_raw_unchecked` hands to the wrapper.
@@ -99,6 +104,8 @@ pub trait PtrWrapper: Sized {
     /// `Drop` does not run on the consumed wrapper. The caller becomes
     /// responsible for eventually releasing the pointer.
     fn into_raw(self) -> *mut Self::Pointer {
+        // SAFETY: the pointer is returned with the wrapper's reference, and `forget`
+        // below stops `Drop` from releasing it.
         let raw = unsafe { self.as_ptr_mut() };
         forget(self);
         raw
@@ -112,7 +119,8 @@ pub trait PtrWrapper: Sized {
     /// Same constraints as [`as_ptr`](Self::as_ptr): the pointer must
     /// not outlive the borrow and must not be released by the caller.
     unsafe fn as_ptr_mut(&self) -> *mut Self::Pointer {
-        self.as_ptr().cast_mut()
+        // SAFETY: same contract as `as_ptr`, which the caller upholds.
+        unsafe { self.as_ptr() }.cast_mut()
     }
 }
 
@@ -139,11 +147,14 @@ macro_rules! impl_ptr_wrapper {
     };
     (@__impl.fn.get_ref $get_ref:expr) => {
         unsafe fn get_ref(ptr: *mut Self::Pointer) -> *mut Self::Pointer {
+            // SAFETY: the caller of `get_ref` passes null or a live object; libobs's
+            // `*_get_ref` returns null for null or an object being destroyed.
             unsafe { $get_ref(ptr) }
         }
     };
     (@__impl.fn.add_ref $add_ref:expr) => {
         unsafe fn get_ref(ptr: *mut Self::Pointer) -> *mut Self::Pointer {
+            // SAFETY: the caller of `get_ref` passes a live object.
             unsafe { $add_ref(ptr); ptr }
         }
     };
@@ -171,19 +182,24 @@ macro_rules! impl_ptr_wrapper {
                 if raw.is_null() {
                     None
                 } else {
-                    Some(Self::new_internal(raw))
+                    // SAFETY: the caller hands over a non-null pointer it owns a
+                    // reference to.
+                    Some(unsafe { Self::new_internal(raw) })
                 }
             }
 
             $get_ref
 
             unsafe fn release(ptr: *mut Self::Pointer) {
+                // SAFETY: the caller of `release` passes the reference it owns, exactly once.
                 unsafe { $release(ptr) }
             }
 
             unsafe fn as_ptr(&self) -> *const Self::Pointer {
                 use $crate::wrapper::PtrWrapperInternal;
-                self.get_internal()
+                // SAFETY: returns the pointer without transferring ownership;
+                // the caller upholds `as_ptr`'s contract.
+                unsafe { self.get_internal() }
             }
         }
     };
@@ -200,6 +216,7 @@ macro_rules! impl_ptr_wrapper {
         impl Drop for $ref {
             fn drop(&mut self) {
                 use $crate::wrapper::PtrWrapper;
+                // SAFETY: the wrapper owns one reference, released exactly once here.
                 unsafe { Self::release(self.as_ptr_mut()) }
             }
         }

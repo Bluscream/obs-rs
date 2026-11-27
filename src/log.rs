@@ -104,6 +104,8 @@ impl Log for Logger {
             format!("[{}] {}\0", target, record.args())
         };
 
+        // SAFETY: `%s` with a NUL-terminated argument (`line` ends in `\0`), so libobs
+        // reads only that string.
         unsafe {
             blog(
                 native_level as i32,

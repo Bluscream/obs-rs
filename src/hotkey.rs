@@ -29,6 +29,8 @@ impl Hotkey {
 
     /// Returns the hotkey's libobs identifier.
     pub fn id(&self) -> obs_hotkey_id {
+        // SAFETY: `self.key` is the live hotkey libobs passed to the callback that made
+        // this wrapper.
         unsafe { obs_hotkey_get_id(self.key) }
     }
 }

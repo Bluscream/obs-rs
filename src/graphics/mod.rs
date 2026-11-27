@@ -52,6 +52,8 @@ struct GraphicsGuard;
 
 impl GraphicsGuard {
     fn enter() -> Self {
+        // SAFETY: `obs_enter_graphics` takes libobs's recursive graphics mutex; the
+        // guard's `Drop` leaves it on every path.
         unsafe {
             obs_enter_graphics();
         }
@@ -66,6 +68,7 @@ impl GraphicsGuard {
 
 impl Drop for GraphicsGuard {
     fn drop(&mut self) {
+        // SAFETY: pairs with the `obs_enter_graphics` in `enter`.
         unsafe {
             obs_leave_graphics();
         }
@@ -104,6 +107,8 @@ struct EffectHandle(*mut gs_effect_t);
 
 impl Drop for EffectHandle {
     fn drop(&mut self) {
+        // SAFETY: we are inside the graphics context (`with_enter`) and this handle owns the effect;
+        // the last `Rc` holder destroys it exactly once.
         GraphicsGuard::with_enter(|| unsafe {
             gs_effect_destroy(self.0);
         });
@@ -118,6 +123,7 @@ impl GraphicsEffect {
     /// fails.
     #[must_use]
     pub fn from_effect_string(value: &CStr, name: &CStr) -> Option<Self> {
+        // SAFETY: we are inside the graphics context (`with_enter`); the C strings outlive the call.
         let raw = GraphicsGuard::with_enter(|| unsafe {
             gs_effect_create(value.as_ptr(), name.as_ptr(), std::ptr::null_mut())
         });
@@ -139,6 +145,9 @@ impl GraphicsEffect {
         &mut self,
         name: &CStr,
     ) -> Option<T> {
+        // SAFETY: `self.handle` owns the live effect and `name` outlives the call; a
+        // found parameter is owned by the effect, which the returned wrapper keeps
+        // alive via its `Rc`.
         unsafe {
             let pointer = gs_effect_get_param_by_name(self.handle.0, name.as_ptr());
             if pointer.is_null() {
@@ -199,11 +208,14 @@ impl GraphicsEffectParam {
     /// concurrently from outside the wrapper.
     pub unsafe fn from_raw(raw: *mut gs_eparam_t) -> Self {
         let mut info = gs_effect_param_info::default();
-        gs_effect_get_param_info(raw, &raw mut info);
+        // SAFETY: the caller guarantees `raw` is a live parameter; `info` is a local.
+        unsafe { gs_effect_get_param_info(raw, &raw mut info) };
 
         // A type added by a newer libobs is reported as `Unknown`.
         let shader_type = ShaderParamType::from_raw(info.type_).unwrap_or(ShaderParamType::Unknown);
-        let name = CString::from(CStr::from_ptr(info.name))
+        // SAFETY: libobs filled `info.name` with the parameter's NUL-terminated
+        // name, owned by the effect; it is copied here.
+        let name = CString::from(unsafe { CStr::from_ptr(info.name) })
             .into_string()
             .unwrap_or_else(|_| String::from("{unknown-param-name}"));
 
@@ -252,6 +264,8 @@ impl_graphics_effects! {
 
 impl GraphicsEffectVec2Param {
     pub fn set_vec2(&mut self, _context: &GraphicsEffectContext, value: &Vec2) {
+        // SAFETY: the `GraphicsEffectContext` proves we are inside effect rendering, and the
+        // parameter's `Rc` keeps its effect alive; `value` outlives the call.
         unsafe {
             gs_effect_set_vec2(self.effect.raw, &raw const value.raw);
         }
@@ -264,12 +278,14 @@ impl GraphicsEffectTextureParam {
         _context: &GraphicsEffectContext,
         value: &mut GraphicsSamplerState,
     ) {
+        // SAFETY: as for `set_vec2`; `value` is a live sampler state.
         unsafe {
             gs_effect_set_next_sampler(self.effect.raw, value.raw);
         }
     }
 
     pub fn set_texture(&mut self, _context: &GraphicsEffectContext, value: &GraphicsTexture) {
+        // SAFETY: as for `set_vec2`; `value` is a live texture.
         unsafe {
             gs_effect_set_texture(self.effect.raw, value.raw);
         }
@@ -367,6 +383,7 @@ pub struct GraphicsSamplerState {
 impl From<GraphicsSamplerInfo> for GraphicsSamplerState {
     fn from(info: GraphicsSamplerInfo) -> GraphicsSamplerState {
         let raw =
+            // SAFETY: we are inside the graphics context (`with_enter`); `info` outlives the call.
             GraphicsGuard::with_enter(|| unsafe { gs_samplerstate_create(&raw const info.info) });
         GraphicsSamplerState { raw }
     }
@@ -374,6 +391,7 @@ impl From<GraphicsSamplerInfo> for GraphicsSamplerState {
 
 impl Drop for GraphicsSamplerState {
     fn drop(&mut self) {
+        // SAFETY: we are inside the graphics context (`with_enter`) and this wrapper owns the sampler.
         GraphicsGuard::with_enter(|| unsafe {
             gs_samplerstate_destroy(self.raw);
         });
@@ -568,6 +586,8 @@ macro_rules! vector_impls {
                 item! {
                     #[inline]
                     pub fn [<$component>](&self) -> f32 {
+                        // SAFETY: every field of this bindgen union is plain-old-data covering the same
+                        // bytes, so reading any of them is defined.
                         unsafe {
                             self.raw.__bindgen_anon_1.__bindgen_anon_1.$component
                         }
@@ -615,6 +635,7 @@ impl GraphicsTexture {
     /// pixel format.
     #[must_use]
     pub fn new(width: u32, height: u32, format: GraphicsColorFormat) -> Self {
+        // SAFETY: we are inside the graphics context (`with_enter`); no initial data is passed.
         let raw = GraphicsGuard::with_enter(|| unsafe {
             gs_texture_create(width, height, format.as_raw(), 1, null_mut(), GS_DYNAMIC)
         });
@@ -625,6 +646,7 @@ impl GraphicsTexture {
     #[inline]
     #[must_use]
     pub fn height(&self) -> u32 {
+        // SAFETY: we are inside the graphics context (`with_enter`) and this wrapper owns the texture.
         GraphicsGuard::with_enter(|| unsafe { gs_texture_get_height(self.raw) })
     }
 
@@ -632,6 +654,7 @@ impl GraphicsTexture {
     #[inline]
     #[must_use]
     pub fn width(&self) -> u32 {
+        // SAFETY: we are inside the graphics context (`with_enter`) and this wrapper owns the texture.
         GraphicsGuard::with_enter(|| unsafe { gs_texture_get_width(self.raw) })
     }
 
@@ -667,6 +690,8 @@ impl GraphicsTexture {
     /// `(cx, cy)`. When `flip` is true, the result is flipped
     /// vertically.
     pub fn draw(&self, x: c_int, y: c_int, cx: u32, cy: u32, flip: bool) {
+        // SAFETY: this wrapper owns the live texture; outside a render callback libobs's
+        // graphics checks reject the draw instead of touching the device.
         unsafe {
             obs_source_draw(self.raw, x, y, cx, cy, flip);
         }
@@ -695,6 +720,8 @@ impl GraphicsTexture {
 
 impl Drop for GraphicsTexture {
     fn drop(&mut self) {
+        // SAFETY: we are inside the graphics context (`with_enter`) and this wrapper owns the texture,
+        // which is destroyed exactly once.
         GraphicsGuard::with_enter(|| unsafe {
             gs_texture_destroy(self.raw);
         });
@@ -717,6 +744,8 @@ impl<'tex> MappedTexture<'tex> {
     fn new(tex: &'tex mut GraphicsTexture) -> Result<Self> {
         let mut ptr: *mut u8 = ptr::null_mut();
         let mut linesize = 0u32;
+        // SAFETY: we are inside the graphics context (`with_enter`); the texture is exclusively borrowed
+        // and the out-pointers are locals.
         let map_result = GraphicsGuard::with_enter(|| unsafe {
             gs_texture_map(tex.as_ptr(), &raw mut ptr, &raw mut linesize)
         });
@@ -761,12 +790,15 @@ impl std::ops::Deref for MappedTexture<'_> {
     type Target = [u8];
 
     fn deref(&self) -> &[u8] {
+        // SAFETY: `ptr` maps `len` bytes (`linesize * height`) that stay mapped, and are
+        // only reachable through this guard, until it drops.
         unsafe { slice::from_raw_parts(self.as_ptr(), self.len) }
     }
 }
 
 impl std::ops::DerefMut for MappedTexture<'_> {
     fn deref_mut(&mut self) -> &mut [u8] {
+        // SAFETY: as for `deref`, with `&mut self` giving exclusive access.
         unsafe { slice::from_raw_parts_mut(self.as_mut_ptr(), self.len) }
     }
 }
@@ -779,6 +811,8 @@ impl std::fmt::Debug for MappedTexture<'_> {
 
 impl Drop for MappedTexture<'_> {
     fn drop(&mut self) {
+        // SAFETY: we are inside the graphics context (`with_enter`); unmaps the mapping this guard owns,
+        // exactly once.
         GraphicsGuard::with_enter(|| unsafe {
             gs_texture_unmap(self.tex.as_ptr());
         });

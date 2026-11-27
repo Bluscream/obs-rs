@@ -135,11 +135,13 @@ impl DisplayRef {
     /// Returns whether the display is currently enabled (rendering).
     #[must_use]
     pub fn enabled(&self) -> bool {
+        // SAFETY: `self.inner` is the live display this wrapper owns.
         unsafe { obs_display_enabled(self.inner) }
     }
 
     /// Enables or disables the display.
     pub fn set_enabled(&self, enabled: bool) {
+        // SAFETY: `self.inner` is the live display this wrapper owns.
         unsafe { obs_display_set_enabled(self.inner, enabled) }
     }
 
@@ -148,17 +150,20 @@ impl DisplayRef {
     pub fn size(&self) -> (u32, u32) {
         let mut cx = 0;
         let mut cy = 0;
+        // SAFETY: `self.inner` is the live display this wrapper owns; the out-pointers are locals.
         unsafe { obs_display_size(self.inner, &raw mut cx, &raw mut cy) }
         (cx, cy)
     }
 
     /// Resizes the display.
     pub fn set_size(&self, cx: u32, cy: u32) {
+        // SAFETY: `self.inner` is the live display this wrapper owns.
         unsafe { obs_display_resize(self.inner, cx, cy) }
     }
 
     /// Sets the display's clear color.
     pub fn set_background_color(&self, color: Color) {
+        // SAFETY: `self.inner` is the live display this wrapper owns.
         unsafe { obs_display_set_background_color(self.inner, color.as_rgba()) }
     }
 
@@ -176,6 +181,8 @@ impl DisplayRef {
         // see https://users.rust-lang.org/t/generic-functions-and-their-pointer-uniquness/36989
         // clippy: #[deny(clippy::fn_address_comparisons)]
         let callback: DrawFn = draw_callback::<S>;
+        // SAFETY: `self.inner` is the live display this wrapper owns; `data` is a leaked box that stays
+        // valid until the returned handle removes it (or forever).
         unsafe {
             obs_display_add_draw_callback(
                 self.inner,
@@ -202,6 +209,7 @@ pub struct RenderMainTexture;
 
 impl DrawCallback for RenderMainTexture {
     fn draw(&self, _cx: u32, _cy: u32) {
+        // SAFETY: called from a display draw callback, i.e. inside the graphics context.
         unsafe { obs_render_main_texture() }
     }
 }
@@ -230,7 +238,10 @@ pub unsafe extern "C" fn draw_callback<S: DrawCallback>(
     cx: u32,
     cy: u32,
 ) {
-    let callback = &*(data as *const S);
+    // SAFETY: `data` is the `Box<S>` registered by `add_draw_callback`, alive
+    // until its handle removes the registration; OBS only reads it here, on
+    // the graphics thread (`S: Send`).
+    let callback = unsafe { &*data.cast::<S>() };
     callback.draw(cx, cy);
 }
 
@@ -268,6 +279,8 @@ impl<'a, S> DrawCallbackId<'a, S> {
     pub fn take(self, display: &DisplayRef) -> S {
         assert_eq!(self.display, display.inner);
         let ptr = self.data;
+        // SAFETY: the assert above checks the display, which the handle's lifetime keeps
+        // alive; this removes the registration added by `add_draw_callback`.
         unsafe {
             obs_display_remove_draw_callback(
                 self.display,
@@ -276,6 +289,8 @@ impl<'a, S> DrawCallbackId<'a, S> {
             );
         }
         std::mem::forget(self);
+        // SAFETY: the registration was removed above, so OBS no longer uses `ptr`, which
+        // came from `Box::into_raw` and is freed exactly once (`self` is forgotten).
         unsafe { *Box::from_raw(ptr) }
     }
 
@@ -283,8 +298,8 @@ impl<'a, S> DrawCallbackId<'a, S> {
     /// destroyed.
     ///
     /// The callback continues to run for the lifetime of the underlying
-    /// display; once the display is destroyed, libobs releases the
-    /// registration and the callback's Box is dropped.
+    /// display. Its box is never freed: libobs drops the registration with
+    /// the display but knows nothing of the Rust value.
     pub fn forever(self) {
         std::mem::forget(self);
     }
@@ -292,6 +307,8 @@ impl<'a, S> DrawCallbackId<'a, S> {
 
 impl<S> Drop for DrawCallbackId<'_, S> {
     fn drop(&mut self) {
+        // SAFETY: the handle's lifetime keeps the display alive; the callback is removed
+        // before its box is freed, exactly once.
         unsafe {
             // we don't check validity of the display here
             obs_display_remove_draw_callback(

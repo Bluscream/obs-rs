@@ -28,6 +28,7 @@ impl AudioDataContext {
     /// Returns the number of audio frames in the buffer (0 for a null pointer).
     #[must_use]
     pub fn frames(&self) -> usize {
+        // SAFETY: the caller of `from_raw` guaranteed null or a valid buffer.
         unsafe { self.pointer.as_ref() }.map_or(0, |data| data.frames as usize)
     }
 
@@ -35,6 +36,7 @@ impl AudioDataContext {
     /// filled, which are the leading non-null ones (0 for a null pointer).
     #[must_use]
     pub fn channels(&self) -> usize {
+        // SAFETY: the caller of `from_raw` guaranteed null or a valid buffer.
         unsafe { self.pointer.as_ref() }.map_or(0, |data| {
             data.data
                 .iter()
@@ -49,6 +51,8 @@ impl AudioDataContext {
     /// buffer does not use). Mutations to the slice are visible to
     /// downstream filters and outputs.
     pub fn get_channel_as_mut_slice(&mut self, channel: usize) -> Option<&'_ mut [f32]> {
+        // SAFETY: the caller of `from_raw` guaranteed null or a valid, unaliased buffer;
+        // non-null planes hold `frames` f32 samples each.
         unsafe {
             let audio = self.pointer.as_ref()?;
             // Planes past the buffer's channel count are null.
@@ -92,18 +96,24 @@ impl AudioDataOutputContext {
     /// Returns a raw pointer to plane `idx`.
     #[must_use]
     pub fn data_buffer(&self, idx: usize) -> *mut u8 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime; the index is bounds-checked.
         unsafe { (*self.pointer).data[idx] }
     }
 
     /// Returns the number of audio frames in the buffer.
     #[must_use]
     pub fn frames(&self) -> u32 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime.
         unsafe { (*self.pointer).frames }
     }
 
     /// Returns the buffer's presentation timestamp, in nanoseconds.
     #[must_use]
     pub fn timestamp(&self) -> u64 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime.
         unsafe { (*self.pointer).timestamp }
     }
 }
@@ -145,6 +155,7 @@ impl AudioRef {
     /// reset or shutdown; it must not be used after either.
     #[must_use]
     pub fn main() -> Option<Self> {
+        // SAFETY: no arguments; returns null before audio is initialised.
         let pointer = unsafe { obs_get_audio() };
         (!pointer.is_null()).then_some(Self { pointer })
     }
@@ -154,6 +165,7 @@ impl AudioRef {
     #[must_use]
     pub fn main_info() -> Option<obs_audio_info> {
         let mut info = obs_audio_info::default();
+        // SAFETY: `info` is a local out-pointer.
         unsafe { obs_get_audio_info(&raw mut info) }.then_some(info)
     }
 
@@ -169,12 +181,14 @@ impl AudioRef {
     /// Returns the sample rate, in Hz.
     #[must_use]
     pub fn sample_rate(&self) -> usize {
+        // SAFETY: the caller of `from_raw` guaranteed a non-null, live audio output.
         unsafe { audio_output_get_sample_rate(self.pointer) as usize }
     }
 
     /// Returns the number of audio channels.
     #[must_use]
     pub fn channels(&self) -> usize {
+        // SAFETY: the caller of `from_raw` guaranteed a non-null, live audio output.
         unsafe { audio_output_get_channels(self.pointer) }
     }
 }

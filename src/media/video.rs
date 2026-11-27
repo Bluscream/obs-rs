@@ -89,6 +89,8 @@ impl VideoDataSourceContext {
     /// unknown value.
     #[must_use]
     pub fn format(&self) -> Option<VideoFormat> {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime.
         let raw = unsafe { (*self.pointer).format };
 
         VideoFormat::from_raw(raw).ok()
@@ -97,30 +99,40 @@ impl VideoDataSourceContext {
     /// Returns the frame width in pixels.
     #[must_use]
     pub fn width(&self) -> u32 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime.
         unsafe { (*self.pointer).width }
     }
 
     /// Returns the frame height in pixels.
     #[must_use]
     pub fn height(&self) -> u32 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime.
         unsafe { (*self.pointer).height }
     }
 
     /// Returns a raw pointer to plane `idx`.
     #[must_use]
     pub fn data_buffer(&self, idx: usize) -> *mut u8 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime; the index is bounds-checked.
         unsafe { (*self.pointer).data[idx] }
     }
 
     /// Returns the row stride in bytes for plane `idx`.
     #[must_use]
     pub fn linesize(&self, idx: usize) -> u32 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime; the index is bounds-checked.
         unsafe { (*self.pointer).linesize[idx] }
     }
 
     /// Returns the frame's presentation timestamp, in nanoseconds.
     #[must_use]
     pub fn timestamp(&self) -> u64 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime.
         unsafe { (*self.pointer).timestamp }
     }
 }
@@ -147,18 +159,24 @@ impl VideoDataOutputContext {
     /// Returns a raw pointer to plane `idx`.
     #[must_use]
     pub fn data_buffer(&self, idx: usize) -> *mut u8 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime; the index is bounds-checked.
         unsafe { (*self.pointer).data[idx] }
     }
 
     /// Returns the row stride in bytes for plane `idx`.
     #[must_use]
     pub fn linesize(&self, idx: usize) -> u32 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime; the index is bounds-checked.
         unsafe { (*self.pointer).linesize[idx] }
     }
 
     /// Returns the buffer's presentation timestamp, in nanoseconds.
     #[must_use]
     pub fn timestamp(&self) -> u64 {
+        // SAFETY: the caller of `from_raw` guaranteed a valid, non-null pointer for the
+        // context's lifetime.
         unsafe { (*self.pointer).timestamp }
     }
 }
@@ -283,6 +301,7 @@ impl VideoRef {
     /// reset or shutdown; it must not be used after either.
     #[must_use]
     pub fn main() -> Option<Self> {
+        // SAFETY: no arguments; returns null before video is initialised.
         let pointer = unsafe { obs_get_video() };
         (!pointer.is_null()).then_some(Self { pointer })
     }
@@ -293,6 +312,7 @@ impl VideoRef {
     #[must_use]
     pub fn main_info() -> Option<obs_video_info> {
         let mut info = obs_video_info::default();
+        // SAFETY: `info` is a local out-pointer.
         unsafe { obs_get_video_info(&raw mut info) }.then_some(info)
     }
 
@@ -310,18 +330,21 @@ impl VideoRef {
     /// Returns the output width, in pixels.
     #[must_use]
     pub fn width(&self) -> u32 {
+        // SAFETY: the caller of `from_raw` guaranteed a non-null, live video output.
         unsafe { video_output_get_width(self.pointer) }
     }
 
     /// Returns the output height, in pixels.
     #[must_use]
     pub fn height(&self) -> u32 {
+        // SAFETY: the caller of `from_raw` guaranteed a non-null, live video output.
         unsafe { video_output_get_height(self.pointer) }
     }
 
     /// Returns the output frame rate.
     #[must_use]
     pub fn frame_rate(&self) -> f64 {
+        // SAFETY: the caller of `from_raw` guaranteed a non-null, live video output.
         unsafe { video_output_get_frame_rate(self.pointer) }
     }
 
@@ -329,6 +352,7 @@ impl VideoRef {
     /// value.
     #[must_use]
     pub fn format(&self) -> Option<VideoFormat> {
+        // SAFETY: the caller of `from_raw` guaranteed a non-null, live video output.
         let raw = unsafe { video_output_get_format(self.pointer) };
 
         VideoFormat::from_raw(raw).ok()

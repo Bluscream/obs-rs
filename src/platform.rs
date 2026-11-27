@@ -14,5 +14,6 @@ unsafe extern "C" {
 /// encoder `sys_dts_usec` values. It is not wall-clock time.
 #[must_use]
 pub fn monotonic_ns() -> u64 {
+    // SAFETY: no arguments; reads the monotonic clock.
     unsafe { os_gettime_ns() }
 }

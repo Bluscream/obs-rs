@@ -98,6 +98,7 @@ impl Properties {
         reason = "obs_properties_create: libobs allocations abort on out-of-memory, so this never returns null"
     )]
     pub fn new() -> Self {
+        // SAFETY: `obs_properties_create` returns a new tree that the wrapper takes over.
         unsafe {
             let ptr = obs_properties_create();
             Self::from_raw_unchecked(ptr).expect("obs_properties_create")
@@ -107,6 +108,8 @@ impl Properties {
     /// Adds a single property with key `name` and a localized
     /// `description` shown alongside the field.
     pub fn add<T: ObsProp>(&mut self, name: &CStr, description: &CStr, prop: T) -> &mut Self {
+        // SAFETY: `self.pointer` is the live tree this wrapper owns, which is
+        // `add_to_props`'s contract.
         unsafe {
             prop.add_to_props(self.pointer, name, description);
         }
@@ -127,6 +130,9 @@ impl Properties {
         description: &CStr,
         editable: bool,
     ) -> Option<ListProp<'_, T>> {
+        // SAFETY: `self.pointer` is the live tree this wrapper owns and the C strings
+        // outlive the call; libobs returns null (duplicate name) or a property the
+        // tree owns, which the returned borrow cannot outlive.
         unsafe {
             let raw = obs_properties_add_list(
                 self.pointer,
@@ -201,6 +207,7 @@ impl<T: ListType> ListProp<'_, T> {
 
     /// Removes the entry at `index`.
     pub fn remove(&mut self, index: usize) {
+        // SAFETY: `self.raw` is the live list property; libobs bounds-checks `index`.
         unsafe {
             obs_property_list_item_remove(self.raw, index as size_t);
         }
@@ -208,6 +215,7 @@ impl<T: ListType> ListProp<'_, T> {
 
     /// Greys out the entry at `index` so it cannot be selected.
     pub fn disable(&mut self, index: usize, disabled: bool) {
+        // SAFETY: `self.raw` is the live list property; libobs bounds-checks `index`.
         unsafe {
             obs_property_list_item_disable(self.raw, index as size_t, disabled);
         }
@@ -424,48 +432,59 @@ fn to_c_double<T: ToPrimitive>(value: &T) -> f64 {
 
 impl<T: ToPrimitive> ObsProp for NumberProp<T> {
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr) {
-        match self.typ {
-            NumberType::Integer => {
-                let min = saturate_to_c_int(&self.min);
-                let max = saturate_to_c_int(&self.max);
-                let step = saturate_to_c_int(&self.step);
+        // SAFETY: the caller guarantees `p` is a live properties tree; the C strings
+        // outlive the call and libobs copies them.
+        unsafe {
+            match self.typ {
+                NumberType::Integer => {
+                    let min = saturate_to_c_int(&self.min);
+                    let max = saturate_to_c_int(&self.max);
+                    let step = saturate_to_c_int(&self.step);
 
-                if self.slider {
-                    obs_properties_add_int_slider(
-                        p,
-                        name.as_ptr(),
-                        description.as_ptr(),
-                        min,
-                        max,
-                        step,
-                    );
-                } else {
-                    obs_properties_add_int(p, name.as_ptr(), description.as_ptr(), min, max, step);
+                    if self.slider {
+                        obs_properties_add_int_slider(
+                            p,
+                            name.as_ptr(),
+                            description.as_ptr(),
+                            min,
+                            max,
+                            step,
+                        );
+                    } else {
+                        obs_properties_add_int(
+                            p,
+                            name.as_ptr(),
+                            description.as_ptr(),
+                            min,
+                            max,
+                            step,
+                        );
+                    }
                 }
-            }
-            NumberType::Float => {
-                let min = to_c_double(&self.min);
-                let max = to_c_double(&self.max);
-                let step = to_c_double(&self.step);
+                NumberType::Float => {
+                    let min = to_c_double(&self.min);
+                    let max = to_c_double(&self.max);
+                    let step = to_c_double(&self.step);
 
-                if self.slider {
-                    obs_properties_add_float_slider(
-                        p,
-                        name.as_ptr(),
-                        description.as_ptr(),
-                        min,
-                        max,
-                        step,
-                    );
-                } else {
-                    obs_properties_add_float(
-                        p,
-                        name.as_ptr(),
-                        description.as_ptr(),
-                        min,
-                        max,
-                        step,
-                    );
+                    if self.slider {
+                        obs_properties_add_float_slider(
+                            p,
+                            name.as_ptr(),
+                            description.as_ptr(),
+                            min,
+                            max,
+                            step,
+                        );
+                    } else {
+                        obs_properties_add_float(
+                            p,
+                            name.as_ptr(),
+                            description.as_ptr(),
+                            min,
+                            max,
+                            step,
+                        );
+                    }
                 }
             }
         }
@@ -477,7 +496,11 @@ pub struct BoolProp;
 
 impl ObsProp for BoolProp {
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr) {
-        obs_properties_add_bool(p, name.as_ptr(), description.as_ptr());
+        // SAFETY: the caller guarantees `p` is a live properties tree; the C strings
+        // outlive the call and libobs copies them.
+        unsafe {
+            obs_properties_add_bool(p, name.as_ptr(), description.as_ptr());
+        }
     }
 }
 
@@ -496,7 +519,11 @@ impl TextProp {
 
 impl ObsProp for TextProp {
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr) {
-        obs_properties_add_text(p, name.as_ptr(), description.as_ptr(), self.typ.into());
+        // SAFETY: the caller guarantees `p` is a live properties tree; the C strings
+        // outlive the call and libobs copies them.
+        unsafe {
+            obs_properties_add_text(p, name.as_ptr(), description.as_ptr(), self.typ.into());
+        }
     }
 }
 
@@ -505,7 +532,11 @@ pub struct ColorProp;
 
 impl ObsProp for ColorProp {
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr) {
-        obs_properties_add_color(p, name.as_ptr(), description.as_ptr());
+        // SAFETY: the caller guarantees `p` is a live properties tree; the C strings
+        // outlive the call and libobs copies them.
+        unsafe {
+            obs_properties_add_color(p, name.as_ptr(), description.as_ptr());
+        }
     }
 }
 
@@ -522,7 +553,11 @@ pub struct FontProp;
 
 impl ObsProp for FontProp {
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr) {
-        obs_properties_add_font(p, name.as_ptr(), description.as_ptr());
+        // SAFETY: the caller guarantees `p` is a live properties tree; the C strings
+        // outlive the call and libobs copies them.
+        unsafe {
+            obs_properties_add_font(p, name.as_ptr(), description.as_ptr());
+        }
     }
 }
 
@@ -570,14 +605,18 @@ impl PathProp {
 
 impl ObsProp for PathProp {
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr) {
-        obs_properties_add_path(
-            p,
-            name.as_ptr(),
-            description.as_ptr(),
-            self.typ.into(),
-            ptr_or_null(self.filter.as_deref()),
-            ptr_or_null(self.default_path.as_deref()),
-        );
+        // SAFETY: the caller guarantees `p` is a live properties tree; the C strings
+        // outlive the call and libobs copies them.
+        unsafe {
+            obs_properties_add_path(
+                p,
+                name.as_ptr(),
+                description.as_ptr(),
+                self.typ.into(),
+                ptr_or_null(self.filter.as_deref()),
+                ptr_or_null(self.default_path.as_deref()),
+            );
+        }
     }
 }
 
@@ -617,14 +656,18 @@ impl EditableListProp {
 
 impl ObsProp for EditableListProp {
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr) {
-        obs_properties_add_editable_list(
-            p,
-            name.as_ptr(),
-            description.as_ptr(),
-            self.typ.into(),
-            ptr_or_null(self.filter.as_deref()),
-            ptr_or_null(self.default_path.as_deref()),
-        );
+        // SAFETY: the caller guarantees `p` is a live properties tree; the C strings
+        // outlive the call and libobs copies them.
+        unsafe {
+            obs_properties_add_editable_list(
+                p,
+                name.as_ptr(),
+                description.as_ptr(),
+                self.typ.into(),
+                ptr_or_null(self.filter.as_deref()),
+                ptr_or_null(self.default_path.as_deref()),
+            );
+        }
     }
 }
 

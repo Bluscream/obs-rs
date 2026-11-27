@@ -89,6 +89,8 @@ impl LoadContext {
     /// the module is unloaded.
     pub fn register_source(&mut self, source: SourceInfo) {
         let pointer = source.into_raw();
+        // SAFETY: `into_raw` leaks a fully initialised info struct that libobs copies;
+        // the context keeps the box and frees it when the module unloads.
         unsafe {
             obs_register_source_s(pointer, std::mem::size_of::<obs_source_info>() as size_t);
         };
@@ -100,6 +102,8 @@ impl LoadContext {
     /// The context retains ownership of the underlying allocation until
     /// the module is unloaded.
     pub fn register_output(&mut self, output: OutputInfo) {
+        // SAFETY: `into_raw` leaks a fully initialised info struct that libobs copies;
+        // the context keeps the box and frees it when the module unloads.
         let pointer = unsafe {
             let pointer = output.into_raw();
             obs_register_output_s(pointer, std::mem::size_of::<obs_output_info>() as size_t);
@@ -113,6 +117,8 @@ impl LoadContext {
     /// The context retains ownership of the underlying allocation until
     /// the module is unloaded.
     pub fn register_encoder(&mut self, encoder: EncoderInfo) {
+        // SAFETY: `into_raw` leaks a fully initialised info struct that libobs copies;
+        // the context keeps the box and frees it when the module unloads.
         let pointer = unsafe {
             let pointer = encoder.into_raw();
             obs_register_encoder_s(pointer, std::mem::size_of::<obs_encoder_info>() as size_t);
@@ -126,6 +132,8 @@ impl LoadContext {
     /// The context retains ownership of the underlying allocation until
     /// the module is unloaded.
     pub fn register_service(&mut self, service: ServiceInfo) {
+        // SAFETY: `into_raw` leaks a fully initialised info struct that libobs copies;
+        // the context keeps the box and frees it when the module unloads.
         let pointer = unsafe {
             let pointer = service.into_raw();
             obs_register_service_s(pointer, std::mem::size_of::<obs_service_info>() as size_t);
@@ -137,6 +145,8 @@ impl LoadContext {
 
 impl Drop for LoadContext {
     fn drop(&mut self) {
+        // SAFETY: each pointer came from `Box::into_raw` in a `register_*` call and is
+        // freed exactly once; libobs only kept copies of the structs.
         unsafe {
             for pointer in self.sources.drain(..) {
                 drop(Box::from_raw(pointer));
@@ -348,6 +358,8 @@ impl ModuleRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_get_module_name` returns null.
     pub fn name(&self) -> Result<CString> {
+        // SAFETY: `self.raw` is this module's pointer, valid while it is loaded; the string
+        // is copied.
         unsafe { cstring_from_ptr(obs_get_module_name(self.raw)) }
             .ok_or(Error::NulPointer("obs_get_module_name"))
     }
@@ -358,6 +370,7 @@ impl ModuleRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_get_module_description` returns null.
     pub fn description(&self) -> Result<CString> {
+        // SAFETY: as for `name`.
         unsafe { cstring_from_ptr(obs_get_module_description(self.raw)) }
             .ok_or(Error::NulPointer("obs_get_module_description"))
     }
@@ -368,6 +381,7 @@ impl ModuleRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_get_module_author` returns null.
     pub fn author(&self) -> Result<CString> {
+        // SAFETY: as for `name`.
         unsafe { cstring_from_ptr(obs_get_module_author(self.raw)) }
             .ok_or(Error::NulPointer("obs_get_module_author"))
     }
@@ -378,6 +392,7 @@ impl ModuleRef {
     ///
     /// Returns [`Error::NulPointer`] if `obs_get_module_file_name` returns null.
     pub fn file_name(&self) -> Result<CString> {
+        // SAFETY: as for `name`.
         unsafe { cstring_from_ptr(obs_get_module_file_name(self.raw)) }
             .ok_or(Error::NulPointer("obs_get_module_file_name"))
     }
