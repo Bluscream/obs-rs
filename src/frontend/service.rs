@@ -47,11 +47,14 @@ pub fn streaming_service() -> Option<ServiceRef> {
 /// OBS takes its own reference, so `service` can be dropped afterwards.
 /// The change is in-memory only until [`save_streaming_service`] runs.
 pub fn set_streaming_service(service: &ServiceRef) {
+    // SAFETY: the borrowed wrapper keeps the service alive; the frontend takes its own
+    // reference.
     unsafe { obs_frontend_set_streaming_service(service.as_ptr().cast_mut()) }
 }
 
 /// Persists the active streaming service to the current profile.
 pub fn save_streaming_service() {
+    // SAFETY: no pointer arguments; a no-op when the frontend is not running.
     unsafe { obs_frontend_save_streaming_service() }
 }
 

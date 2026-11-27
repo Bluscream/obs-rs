@@ -51,6 +51,8 @@ pub fn add_save_callback<F: FnMut(&mut DataObj<'_>, SaveDirection) + 'static>(
 ) -> SaveCallbackHandle {
     let boxed: Box<BoxedSaveCb> = Box::new(Box::new(callback));
     let raw = Box::into_raw(boxed);
+    // SAFETY: `raw` is a leaked box that stays valid until the handle's `Drop`
+    // unregisters and frees it.
     unsafe {
         obs_frontend_add_save_callback(Some(save_thunk), raw.cast::<c_void>());
     }
@@ -69,6 +71,7 @@ pub fn add_preload_callback<F: FnMut(&mut DataObj<'_>, SaveDirection) + 'static>
 ) -> SaveCallbackHandle {
     let boxed: Box<BoxedSaveCb> = Box::new(Box::new(callback));
     let raw = Box::into_raw(boxed);
+    // SAFETY: as for `add_save_callback`.
     unsafe {
         obs_frontend_add_preload_callback(Some(save_thunk), raw.cast::<c_void>());
     }
@@ -82,21 +85,26 @@ unsafe extern "C" fn save_thunk(data: *mut obs_data_t, saving: bool, priv_: *mut
     if priv_.is_null() || data.is_null() {
         return;
     }
+    // SAFETY: `priv_` is the non-null box registered by `add_save_callback` /
+    // `add_preload_callback`, live until the handle unregisters it.
     let cb = unsafe { &mut *priv_.cast::<BoxedSaveCb>() };
     // OBS keeps its own reference for the duration of the call. Take an
     // additional ref so the wrapper's `Drop` (release) is balanced.
+    // SAFETY: `data` is non-null and OBS holds a reference for the call.
     unsafe { obs_data_addref(data) };
     let dir = if saving {
         SaveDirection::Saving
     } else {
         SaveDirection::Loading
     };
+    // SAFETY: the wrapper takes over the reference added just above.
     if let Some(mut wrapped) = unsafe { DataObj::from_raw_unchecked(data) } {
         cb(&mut wrapped, dir);
         // wrapped is dropped here, balancing the addref above.
     } else {
         // from_raw_unchecked returned None — release manually so we don't
         // leak the addref'd ref.
+        // SAFETY: balances the `obs_data_addref` above.
         unsafe { obs_data_release(data) };
     }
 }
@@ -124,6 +132,8 @@ impl SaveCallbackHandle {
 
 impl Drop for SaveCallbackHandle {
     fn drop(&mut self) {
+        // SAFETY: `self.boxed` is the box registered with `save_thunk`; it is unregistered
+        // before it is freed, exactly once.
         unsafe {
             match self.kind {
                 SaveKind::Save => {
@@ -198,6 +208,7 @@ pub fn add_undo_redo_action(
     let cname = CString::new(name)?;
     let cundo = CString::new(undo_data)?;
     let credo = CString::new(redo_data)?;
+    // SAFETY: the C strings outlive the call; the frontend copies them.
     unsafe {
         obs_frontend_add_undo_redo_action(
             cname.as_ptr(),

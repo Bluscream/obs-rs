@@ -160,6 +160,8 @@ pub fn add_event_callback<F: FnMut(Event) + 'static>(callback: F) -> EventCallba
         callback: Box::new(callback),
         registered: true,
     }));
+    // SAFETY: `registration` is a leaked box that stays valid until
+    // `EventCallbackHandle::drop` frees it.
     unsafe {
         obs_frontend_add_event_callback(Some(thunk), registration.cast::<c_void>());
     }
@@ -176,6 +178,8 @@ unsafe extern "C" fn thunk(event: obs_frontend_event, data: *mut c_void) {
     if data.is_null() {
         return;
     }
+    // SAFETY: `data` is the registration `add_event_callback` leaked; OBS calls the
+    // thunk on the UI thread, one event at a time.
     let registration = unsafe { &mut *data.cast::<Registration>() };
     if let Ok(ev) = Event::from_raw(event) {
         (registration.callback)(ev);
@@ -183,6 +187,8 @@ unsafe extern "C" fn thunk(event: obs_frontend_event, data: *mut c_void) {
     if event == obs_frontend_event_OBS_FRONTEND_EVENT_EXIT && registration.registered {
         // OBS copies each callback entry before invoking it, so removing the
         // current one while it is being dispatched is allowed.
+        // SAFETY: called from inside the dispatch of `Exit`, while the frontend API still
+        // exists; OBS copies each entry before calling it, so removal is allowed.
         unsafe { obs_frontend_remove_event_callback(Some(thunk), data) };
         registration.registered = false;
     }
@@ -207,6 +213,8 @@ impl EventCallbackHandle {
 
 impl Drop for EventCallbackHandle {
     fn drop(&mut self) {
+        // SAFETY: `self.registration` came from `Box::into_raw` and is freed exactly once;
+        // it is unregistered first unless OBS is past `Exit`.
         unsafe {
             let registration = Box::from_raw(self.registration);
             if registration.registered {

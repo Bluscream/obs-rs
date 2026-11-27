@@ -35,16 +35,23 @@ impl_ptr_wrapper!(
 #[must_use]
 pub fn canvases() -> Vec<CanvasRef> {
     let mut list = obs_frontend_canvas_list::default();
+    // SAFETY: `list` is a valid, zeroed darray; the frontend pushes a new reference
+    // (`obs_canvas_get_ref`) per canvas.
     unsafe { obs_frontend_get_canvases(&raw mut list) };
+    // SAFETY: the frontend initialised the darray; this is the view libobs's own
+    // helpers read.
     let inner = unsafe { list.canvases.__bindgen_anon_1 };
     let mut out = Vec::with_capacity(inner.num);
     for i in 0..inner.num {
+        // SAFETY: `i < inner.num`, so the element is inside the array.
         let ptr: *mut obs_canvas_t = unsafe { *inner.array.add(i) };
+        // SAFETY: each element is a new reference, which the wrapper takes over.
         if let Some(r) = unsafe { CanvasRef::from_raw_unchecked(ptr) } {
             out.push(r);
         }
     }
     if !inner.array.is_null() {
+        // SAFETY: the array came from bmalloc (`da_push_back`) and is freed exactly once.
         unsafe { bfree(inner.array.cast::<c_void>()) };
     }
     out
@@ -69,7 +76,10 @@ pub unsafe fn add_canvas(
     flags: i32,
 ) -> Result<Option<CanvasRef>, std::ffi::NulError> {
     let cstr = CString::new(name)?;
+    // SAFETY: `cstr` outlives the call; the caller guarantees `video_info` is fully
+    // initialised.
     let ptr = unsafe { obs_frontend_add_canvas(cstr.as_ptr(), video_info, flags) };
+    // SAFETY: the frontend returns null or a new reference (`obs_canvas_get_ref`).
     Ok(unsafe { CanvasRef::from_raw_unchecked(ptr) })
 }
 
@@ -77,5 +87,6 @@ pub unsafe fn add_canvas(
 /// removed.
 #[must_use]
 pub fn remove_canvas(canvas: &CanvasRef) -> bool {
+    // SAFETY: the borrowed wrapper keeps the canvas alive for the call.
     unsafe { obs_frontend_remove_canvas(canvas.as_ptr().cast_mut()) }
 }

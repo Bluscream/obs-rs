@@ -132,6 +132,8 @@ pub type ConfigHandle = *mut config_t;
 /// listen for [`Event::StreamingStarting`] / [`Event::StreamingStarted`] /
 /// [`Event::StreamingStopped`] to track progress.
 pub fn streaming_start() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_streaming_start() }
 }
 
@@ -139,12 +141,16 @@ pub fn streaming_start() {
 ///
 /// No-op if streaming is already stopped.
 pub fn streaming_stop() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_streaming_stop() }
 }
 
 /// Whether OBS is currently streaming.
 #[must_use]
 pub fn streaming_active() -> bool {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_streaming_active() }
 }
 
@@ -153,7 +159,11 @@ pub fn streaming_active() -> bool {
 /// Equivalent to [`std::env::var`] — `None` if streaming is not configured.
 #[must_use]
 pub fn streaming_output() -> Option<crate::output::OutputRef> {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     let ptr = unsafe { obs_frontend_get_streaming_output() };
+    // SAFETY: the frontend returns null or a new reference (`obs_output_get_ref`), which
+    // the wrapper takes over.
     unsafe { crate::output::OutputRef::from_raw_unchecked(ptr) }
 }
 
@@ -163,17 +173,23 @@ pub fn streaming_output() -> Option<crate::output::OutputRef> {
 
 /// Starts the configured recording output.
 pub fn recording_start() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_recording_start() }
 }
 
 /// Stops the active recording output.
 pub fn recording_stop() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_recording_stop() }
 }
 
 /// Whether OBS is currently recording.
 #[must_use]
 pub fn recording_active() -> bool {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_recording_active() }
 }
 
@@ -181,12 +197,15 @@ pub fn recording_active() -> bool {
 ///
 /// Has no effect if the active output does not support pausing.
 pub fn recording_pause(pause: bool) {
+    // SAFETY: plain value argument; see the no-argument calls above.
     unsafe { obs_frontend_recording_pause(pause) }
 }
 
 /// Whether the active recording is currently paused.
 #[must_use]
 pub fn recording_paused() -> bool {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_recording_paused() }
 }
 
@@ -196,6 +215,8 @@ pub fn recording_paused() -> bool {
 /// no recording is active.
 #[must_use]
 pub fn recording_split_file() -> bool {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_recording_split_file() }
 }
 
@@ -211,25 +232,34 @@ pub fn recording_split_file() -> bool {
 pub fn recording_add_chapter(name: Option<&str>) -> Result<bool, std::ffi::NulError> {
     let cstr = name.map(CString::new).transpose()?;
     let ptr = cstr.as_ref().map_or(std::ptr::null(), |s| s.as_ptr());
+    // SAFETY: `ptr` is null or points into `cstr`, which outlives the call.
     Ok(unsafe { obs_frontend_recording_add_chapter(ptr) })
 }
 
 /// Returns the currently-recording output, if any.
 #[must_use]
 pub fn recording_output() -> Option<crate::output::OutputRef> {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     let ptr = unsafe { obs_frontend_get_recording_output() };
+    // SAFETY: the frontend returns null or a new reference (`obs_output_get_ref`), which
+    // the wrapper takes over.
     unsafe { crate::output::OutputRef::from_raw_unchecked(ptr) }
 }
 
 /// Path to the most recently completed recording, or `None` if no recording
 /// has been completed in this session.
 pub fn last_recording() -> Option<PathBuf> {
+    // SAFETY: the frontend returns null or a bmalloc'd string that we own;
+    // `take_bfree_string` copies and frees it.
     unsafe { take_bfree_string(obs_frontend_get_last_recording()) }.map(PathBuf::from)
 }
 
 /// Output directory currently configured for recordings, or `None` if not
 /// applicable (e.g. when configured to record to a custom path).
 pub fn current_record_output_path() -> Option<PathBuf> {
+    // SAFETY: the frontend returns null or a bmalloc'd string that we own;
+    // `take_bfree_string` copies and frees it.
     unsafe { take_bfree_string(obs_frontend_get_current_record_output_path()) }.map(PathBuf::from)
 }
 
@@ -239,35 +269,49 @@ pub fn current_record_output_path() -> Option<PathBuf> {
 
 /// Starts the replay buffer.
 pub fn replay_buffer_start() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_replay_buffer_start() }
 }
 
 /// Saves the current replay buffer contents to disk.
 pub fn replay_buffer_save() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_replay_buffer_save() }
 }
 
 /// Stops the replay buffer.
 pub fn replay_buffer_stop() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_replay_buffer_stop() }
 }
 
 /// Whether the replay buffer is currently running.
 #[must_use]
 pub fn replay_buffer_active() -> bool {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_replay_buffer_active() }
 }
 
 /// Replay buffer output, if active.
 #[must_use]
 pub fn replay_buffer_output() -> Option<crate::output::OutputRef> {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     let ptr = unsafe { obs_frontend_get_replay_buffer_output() };
+    // SAFETY: the frontend returns null or a new reference (`obs_output_get_ref`), which
+    // the wrapper takes over.
     unsafe { crate::output::OutputRef::from_raw_unchecked(ptr) }
 }
 
 /// Path to the most recently saved replay, or `None` if no replay has been
 /// saved this session.
 pub fn last_replay() -> Option<PathBuf> {
+    // SAFETY: the frontend returns null or a bmalloc'd string that we own;
+    // `take_bfree_string` copies and frees it.
     unsafe { take_bfree_string(obs_frontend_get_last_replay()) }.map(PathBuf::from)
 }
 
@@ -277,24 +321,34 @@ pub fn last_replay() -> Option<PathBuf> {
 
 /// Starts the virtual camera output.
 pub fn virtualcam_start() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_start_virtualcam() }
 }
 
 /// Stops the virtual camera output.
 pub fn virtualcam_stop() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_stop_virtualcam() }
 }
 
 /// Whether the virtual camera is currently active.
 #[must_use]
 pub fn virtualcam_active() -> bool {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_virtualcam_active() }
 }
 
 /// Virtual-camera output, if active.
 #[must_use]
 pub fn virtualcam_output() -> Option<crate::output::OutputRef> {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     let ptr = unsafe { obs_frontend_get_virtualcam_output() };
+    // SAFETY: the frontend returns null or a new reference (`obs_output_get_ref`), which
+    // the wrapper takes over.
     unsafe { crate::output::OutputRef::from_raw_unchecked(ptr) }
 }
 
@@ -308,12 +362,18 @@ pub fn virtualcam_output() -> Option<crate::output::OutputRef> {
 /// [`current_preview_scene`] for the preview scene.
 #[must_use]
 pub fn current_scene() -> Option<SourceRef> {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     let ptr = unsafe { obs_frontend_get_current_scene() };
+    // SAFETY: the frontend returns null or a new reference (`obs_source_get_ref`), which
+    // the wrapper takes over.
     unsafe { SourceRef::from_raw_unchecked(ptr) }
 }
 
 /// Switches the program scene.
 pub fn set_current_scene(scene: &SourceRef) {
+    // SAFETY: the borrowed wrapper keeps the object alive for the call; the frontend
+    // takes its own reference if it keeps it.
     unsafe { obs_frontend_set_current_scene(scene.as_ptr().cast_mut()) }
 }
 
@@ -321,12 +381,18 @@ pub fn set_current_scene(scene: &SourceRef) {
 /// outside studio mode.
 #[must_use]
 pub fn current_preview_scene() -> Option<SourceRef> {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     let ptr = unsafe { obs_frontend_get_current_preview_scene() };
+    // SAFETY: the frontend returns null or a new reference (`obs_source_get_ref`), which
+    // the wrapper takes over.
     unsafe { SourceRef::from_raw_unchecked(ptr) }
 }
 
 /// Switches the preview scene (studio mode only).
 pub fn set_current_preview_scene(scene: &SourceRef) {
+    // SAFETY: the borrowed wrapper keeps the object alive for the call; the frontend
+    // takes its own reference if it keeps it.
     unsafe { obs_frontend_set_current_preview_scene(scene.as_ptr().cast_mut()) }
 }
 
@@ -337,67 +403,89 @@ pub fn set_current_preview_scene(scene: &SourceRef) {
 /// Currently selected transition source, or `None` if none is configured.
 #[must_use]
 pub fn current_transition() -> Option<SourceRef> {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     let ptr = unsafe { obs_frontend_get_current_transition() };
+    // SAFETY: the frontend returns null or a new reference (`obs_source_get_ref`), which
+    // the wrapper takes over.
     unsafe { SourceRef::from_raw_unchecked(ptr) }
 }
 
 /// Sets the current transition source.
 pub fn set_current_transition(transition: &SourceRef) {
+    // SAFETY: the borrowed wrapper keeps the object alive for the call; the frontend
+    // takes its own reference if it keeps it.
     unsafe { obs_frontend_set_current_transition(transition.as_ptr().cast_mut()) }
 }
 
 /// Default transition duration, in milliseconds.
 #[must_use]
 pub fn transition_duration_ms() -> i32 {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_get_transition_duration() as i32 }
 }
 
 /// Sets the default transition duration, in milliseconds.
 pub fn set_transition_duration_ms(duration_ms: i32) {
+    // SAFETY: plain value argument; see the no-argument calls above.
     unsafe { obs_frontend_set_transition_duration(duration_ms as c_int) }
 }
 
 /// Returns the studio-mode T-bar position in the range `0..=100`.
 #[must_use]
 pub fn tbar_position() -> i32 {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_get_tbar_position() as i32 }
 }
 
 /// Sets the studio-mode T-bar position. Valid range is `0..=100`.
 pub fn set_tbar_position(position: i32) {
+    // SAFETY: plain value argument; see the no-argument calls above.
     unsafe { obs_frontend_set_tbar_position(position as c_int) }
 }
 
 /// Releases the T-bar after a manual move, allowing OBS to finish the
 /// transition.
 pub fn release_tbar() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_release_tbar() }
 }
 
 /// Whether studio (preview/program) mode is enabled.
 #[must_use]
 pub fn preview_program_mode_active() -> bool {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_preview_program_mode_active() }
 }
 
 /// Toggles studio (preview/program) mode.
 pub fn set_preview_program_mode(enable: bool) {
+    // SAFETY: plain value argument; see the no-argument calls above.
     unsafe { obs_frontend_set_preview_program_mode(enable) }
 }
 
 /// Triggers a transition from preview to program (studio mode only).
 pub fn preview_program_trigger_transition() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_preview_program_trigger_transition() }
 }
 
 /// Whether the preview pane is enabled.
 #[must_use]
 pub fn preview_enabled() -> bool {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_preview_enabled() }
 }
 
 /// Enables or disables the preview pane.
 pub fn set_preview_enabled(enable: bool) {
+    // SAFETY: plain value argument; see the no-argument calls above.
     unsafe { obs_frontend_set_preview_enabled(enable) }
 }
 
@@ -408,6 +496,8 @@ pub fn set_preview_enabled(enable: bool) {
 /// Name of the active scene collection, or `None` if none.
 #[must_use]
 pub fn current_scene_collection() -> Option<String> {
+    // SAFETY: the frontend returns null or a bmalloc'd string that we own;
+    // `take_bfree_string` copies and frees it.
     unsafe { take_bfree_string(obs_frontend_get_current_scene_collection()) }
 }
 
@@ -418,6 +508,7 @@ pub fn current_scene_collection() -> Option<String> {
 /// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn set_current_scene_collection(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
+    // SAFETY: `cstr` is a NUL-terminated string that outlives the call; the frontend copies it.
     unsafe { obs_frontend_set_current_scene_collection(cstr.as_ptr()) };
     Ok(())
 }
@@ -429,11 +520,15 @@ pub fn set_current_scene_collection(name: &str) -> Result<(), std::ffi::NulError
 /// Name of the active profile, or `None` if no profile is loaded.
 #[must_use]
 pub fn current_profile() -> Option<String> {
+    // SAFETY: the frontend returns null or a bmalloc'd string that we own;
+    // `take_bfree_string` copies and frees it.
     unsafe { take_bfree_string(obs_frontend_get_current_profile()) }
 }
 
 /// Filesystem path of the active profile.
 pub fn current_profile_path() -> Option<PathBuf> {
+    // SAFETY: the frontend returns null or a bmalloc'd string that we own;
+    // `take_bfree_string` copies and frees it.
     unsafe { take_bfree_string(obs_frontend_get_current_profile_path()) }.map(PathBuf::from)
 }
 
@@ -444,6 +539,7 @@ pub fn current_profile_path() -> Option<PathBuf> {
 /// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn set_current_profile(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
+    // SAFETY: `cstr` is a NUL-terminated string that outlives the call; the frontend copies it.
     unsafe { obs_frontend_set_current_profile(cstr.as_ptr()) };
     Ok(())
 }
@@ -455,6 +551,7 @@ pub fn set_current_profile(name: &str) -> Result<(), std::ffi::NulError> {
 /// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn create_profile(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
+    // SAFETY: `cstr` is a NUL-terminated string that outlives the call; the frontend copies it.
     unsafe { obs_sys_rs::obs_frontend_create_profile(cstr.as_ptr()) };
     Ok(())
 }
@@ -466,6 +563,7 @@ pub fn create_profile(name: &str) -> Result<(), std::ffi::NulError> {
 /// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn duplicate_profile(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
+    // SAFETY: `cstr` is a NUL-terminated string that outlives the call; the frontend copies it.
     unsafe { obs_sys_rs::obs_frontend_duplicate_profile(cstr.as_ptr()) };
     Ok(())
 }
@@ -478,6 +576,7 @@ pub fn duplicate_profile(name: &str) -> Result<(), std::ffi::NulError> {
 /// Returns a [`NulError`](std::ffi::NulError) if `name` contains an interior NUL byte.
 pub fn delete_profile(name: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(name)?;
+    // SAFETY: `cstr` is a NUL-terminated string that outlives the call; the frontend copies it.
     unsafe { obs_sys_rs::obs_frontend_delete_profile(cstr.as_ptr()) };
     Ok(())
 }
@@ -488,6 +587,8 @@ pub fn delete_profile(name: &str) -> Result<(), std::ffi::NulError> {
 
 /// Asks OBS to write the current scene collection to disk.
 pub fn save() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_save() }
 }
 
@@ -497,11 +598,15 @@ pub fn save() {
 /// are coalesced into a single save. Always pair with [`defer_save_end`];
 /// consider [`DeferSaveGuard`] for an RAII version.
 pub fn defer_save_begin() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_defer_save_begin() }
 }
 
 /// Closes a deferred-save scope started with [`defer_save_begin`].
 pub fn defer_save_end() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_defer_save_end() }
 }
 
@@ -549,6 +654,8 @@ impl Drop for DeferSaveGuard {
 /// profile remains active. Do not free it.
 #[must_use]
 pub unsafe fn profile_config() -> ConfigHandle {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_get_profile_config() }
 }
 
@@ -563,6 +670,8 @@ pub unsafe fn profile_config() -> ConfigHandle {
 )]
 #[must_use]
 pub unsafe fn global_config() -> ConfigHandle {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_get_global_config() }
 }
 
@@ -574,6 +683,8 @@ pub unsafe fn global_config() -> ConfigHandle {
 #[cfg(obs_31_or_later)]
 #[must_use]
 pub unsafe fn app_config() -> ConfigHandle {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_get_app_config() }
 }
 
@@ -585,6 +696,8 @@ pub unsafe fn app_config() -> ConfigHandle {
 #[cfg(obs_31_or_later)]
 #[must_use]
 pub unsafe fn user_config() -> ConfigHandle {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_get_user_config() }
 }
 
@@ -595,6 +708,8 @@ pub unsafe fn user_config() -> ConfigHandle {
 /// Whether the current OBS theme is dark-mode.
 #[must_use]
 pub fn is_theme_dark() -> bool {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_is_theme_dark() }
 }
 
@@ -602,16 +717,22 @@ pub fn is_theme_dark() -> bool {
 /// configured screenshot directory. Listen for [`Event::ScreenshotTaken`]
 /// to know when it's complete.
 pub fn take_screenshot() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_take_screenshot() }
 }
 
 /// Captures a screenshot of just the given source.
 pub fn take_source_screenshot(source: &SourceRef) {
+    // SAFETY: the borrowed wrapper keeps the object alive for the call; the frontend
+    // takes its own reference if it keeps it.
     unsafe { obs_frontend_take_source_screenshot(source.as_ptr().cast_mut()) }
 }
 
 /// Path to the most recently captured screenshot in this session.
 pub fn last_screenshot() -> Option<PathBuf> {
+    // SAFETY: the frontend returns null or a bmalloc'd string that we own;
+    // `take_bfree_string` copies and frees it.
     unsafe { take_bfree_string(obs_frontend_get_last_screenshot()) }.map(PathBuf::from)
 }
 
@@ -634,6 +755,7 @@ pub fn open_projector(
     let kind = CString::new(kind)?;
     let geom = CString::new(geometry)?;
     let name = CString::new(name)?;
+    // SAFETY: the C strings outlive the call; the frontend copies them.
     unsafe {
         obs_frontend_open_projector(
             kind.as_ptr(),
@@ -648,27 +770,37 @@ pub fn open_projector(
 /// Asks OBS to re-initialize the video pipeline. Equivalent to a
 /// settings/apply round-trip.
 pub fn reset_video() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_reset_video() }
 }
 
 /// Opens the source-properties dialog for the given source.
 pub fn open_source_properties(source: &SourceRef) {
+    // SAFETY: the borrowed wrapper keeps the object alive for the call; the frontend
+    // takes its own reference if it keeps it.
     unsafe { obs_frontend_open_source_properties(source.as_ptr().cast_mut()) }
 }
 
 /// Opens the source-filters dialog for the given source.
 pub fn open_source_filters(source: &SourceRef) {
+    // SAFETY: the borrowed wrapper keeps the object alive for the call; the frontend
+    // takes its own reference if it keeps it.
     unsafe { obs_frontend_open_source_filters(source.as_ptr().cast_mut()) }
 }
 
 /// Opens the source-interaction window for the given source (only valid
 /// for sources flagged `OBS_SOURCE_INTERACTION`).
 pub fn open_source_interaction(source: &SourceRef) {
+    // SAFETY: the borrowed wrapper keeps the object alive for the call; the frontend
+    // takes its own reference if it keeps it.
     unsafe { obs_frontend_open_source_interaction(source.as_ptr().cast_mut()) }
 }
 
 /// Opens the transform-edit dialog for the given scene item.
 pub fn open_sceneitem_edit_transform(item: &crate::source::scene::SceneItemRef) {
+    // SAFETY: the borrowed wrapper keeps the object alive for the call; the frontend
+    // takes its own reference if it keeps it.
     unsafe { obs_frontend_open_sceneitem_edit_transform(item.as_ptr().cast_mut()) }
 }
 
@@ -680,11 +812,14 @@ pub fn open_sceneitem_edit_transform(item: &crate::source::scene::SceneItemRef) 
 #[must_use]
 pub fn locale_string(key: &str) -> Option<String> {
     let cstr = CString::new(key).ok()?;
+    // SAFETY: `cstr` is a NUL-terminated string that outlives the call; the frontend copies it.
     let ptr = unsafe { obs_frontend_get_locale_string(cstr.as_ptr()) };
     if ptr.is_null() {
         None
     } else {
         Some(
+            // SAFETY: `ptr` is non-null (checked above); libobs keeps locale strings for the
+            // process lifetime.
             unsafe { CStr::from_ptr(ptr) }
                 .to_string_lossy()
                 .into_owned(),
@@ -703,6 +838,8 @@ pub fn locale_string(key: &str) -> Option<String> {
 /// expose a Rust wrapper for it because it sees only `const char *` input
 /// strings. If you need it, call it via [`obs_sys_rs`] directly.
 pub fn pop_ui_translation() {
+    // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
+    // false) instead of dereferencing anything when OBS Studio's UI is not running.
     unsafe { obs_frontend_pop_ui_translation() }
 }
 
@@ -724,6 +861,7 @@ pub fn pop_ui_translation() {
 /// your `cxx-qt` (or other) Qt binding.
 #[must_use]
 pub fn main_window() -> Option<BorrowedQtPtr<'static>> {
+    // SAFETY: the frontend returns null or a Qt object it owns for the rest of the process.
     unsafe { BorrowedQtPtr::from_raw(obs_frontend_get_main_window()) }
 }
 
@@ -733,6 +871,7 @@ pub fn main_window() -> Option<BorrowedQtPtr<'static>> {
 /// Returns `None` if the frontend is not initialized.
 #[must_use]
 pub fn main_window_handle() -> Option<BorrowedQtPtr<'static>> {
+    // SAFETY: the frontend returns null or a Qt object it owns for the rest of the process.
     unsafe { BorrowedQtPtr::from_raw(obs_frontend_get_main_window_handle()) }
 }
 
@@ -740,6 +879,7 @@ pub fn main_window_handle() -> Option<BorrowedQtPtr<'static>> {
 /// if OBS is configured without a tray.
 #[must_use]
 pub fn system_tray() -> Option<BorrowedQtPtr<'static>> {
+    // SAFETY: the frontend returns null or a Qt object it owns for the rest of the process.
     unsafe { BorrowedQtPtr::from_raw(obs_frontend_get_system_tray()) }
 }
 
@@ -761,7 +901,10 @@ pub fn add_tools_menu_qaction(
     name: &str,
 ) -> Result<Option<BorrowedQtPtr<'static>>, std::ffi::NulError> {
     let cstr = CString::new(name)?;
+    // SAFETY: `cstr` is a NUL-terminated string that outlives the call; the frontend copies it.
     let raw = unsafe { obs_sys_rs::obs_frontend_add_tools_menu_qaction(cstr.as_ptr()) };
+    // SAFETY: the frontend returns null or a QAction owned by its Tools menu for the rest
+    // of the process.
     Ok(unsafe { BorrowedQtPtr::from_raw(raw) })
 }
 
@@ -785,6 +928,8 @@ pub fn add_tools_menu_item<F: FnMut() + 'static>(
     // Intentional leak: OBS holds onto this Box pointer for the rest of
     // the process. Freeing it would cause a UAF on the next click.
     let raw = Box::into_raw(boxed);
+    // SAFETY: the name outlives the call (OBS copies it); `raw` stays valid
+    // forever, as `tools_menu_thunk` expects.
     unsafe {
         obs_sys_rs::obs_frontend_add_tools_menu_item(
             cstr.as_ptr(),
@@ -796,6 +941,8 @@ pub fn add_tools_menu_item<F: FnMut() + 'static>(
 }
 
 unsafe extern "C" fn tools_menu_thunk(data: *mut c_void) {
+    // SAFETY: `data` is the leaked `Box<Box<dyn FnMut()>>` registered by
+    // `add_tools_menu_item`; the UI thread calls it one click at a time.
     let cb = unsafe { &mut *data.cast::<Box<dyn FnMut()>>() };
     cb();
 }
@@ -835,6 +982,7 @@ pub fn add_dock_by_id(
 ) -> Result<bool, std::ffi::NulError> {
     let id = CString::new(id)?;
     let title = CString::new(title)?;
+    // SAFETY: the C strings outlive the call; OBS takes ownership of the widget.
     Ok(unsafe {
         obs_sys_rs::obs_frontend_add_dock_by_id(id.as_ptr(), title.as_ptr(), widget.into_raw())
     })
@@ -848,6 +996,7 @@ pub fn add_dock_by_id(
 /// Returns a [`NulError`](std::ffi::NulError) if `id` contains an interior NUL byte.
 pub fn remove_dock(id: &str) -> Result<(), std::ffi::NulError> {
     let cstr = CString::new(id)?;
+    // SAFETY: `cstr` is a NUL-terminated string that outlives the call; the frontend copies it.
     unsafe { obs_sys_rs::obs_frontend_remove_dock(cstr.as_ptr()) };
     Ok(())
 }
@@ -864,6 +1013,7 @@ pub fn remove_dock(id: &str) -> Result<(), std::ffi::NulError> {
 /// Returns a [`NulError`](std::ffi::NulError) if `id` contains an interior NUL byte.
 pub fn add_custom_qdock(id: &str, dock: OwnedQtPtr) -> Result<bool, std::ffi::NulError> {
     let id = CString::new(id)?;
+    // SAFETY: the C string outlives the call; OBS takes ownership of the dock.
     Ok(unsafe { obs_sys_rs::obs_frontend_add_custom_qdock(id.as_ptr(), dock.into_raw()) })
 }
 
@@ -883,9 +1033,11 @@ pub(crate) unsafe fn take_bfree_string(ptr: *mut c_char) -> Option<String> {
     if ptr.is_null() {
         return None;
     }
+    // SAFETY: `ptr` is non-null (checked above) and NUL-terminated.
     let s = unsafe { CStr::from_ptr(ptr) }
         .to_string_lossy()
         .into_owned();
+    // SAFETY: `ptr` came from bmalloc and is freed exactly once.
     unsafe { bfree(ptr.cast::<c_void>()) };
     Some(s)
 }

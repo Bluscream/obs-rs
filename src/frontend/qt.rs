@@ -94,6 +94,8 @@ impl OwnedQtPtr {
     /// [`add_custom_qdock`]: super::add_custom_qdock
     pub unsafe fn from_smart_ptr<P>(widget_ptr: *mut c_void, smart_ptr: P) -> Self {
         std::mem::forget(smart_ptr);
+        // SAFETY: the caller upholds `from_raw`'s contract, and the smart pointer was
+        // forgotten so it no longer owns the widget.
         unsafe { Self::from_raw(widget_ptr) }
     }
 
