@@ -2,7 +2,7 @@
 #![allow(clippy::not_unsafe_ptr_arg_deref)]
 
 use crate::{native_enum, string::ptr_or_null, wrapper::PtrWrapper};
-use num_traits::{Bounded, Float, Num, NumCast, PrimInt, ToPrimitive, one};
+use num_traits::{Bounded, Float, Num, PrimInt, ToPrimitive, one};
 use obs_sys_rs::{
     obs_combo_format, obs_combo_format_OBS_COMBO_FORMAT_FLOAT,
     obs_combo_format_OBS_COMBO_FORMAT_INT, obs_combo_format_OBS_COMBO_FORMAT_INVALID,
@@ -381,17 +381,27 @@ pub trait ObsProp {
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr);
 }
 
+/// Saturating conversion of an integer bound to the `int` libobs stores.
+/// `NumberProp::<i64>::new_int()` and friends cover more than `c_int`.
+fn saturate_to_c_int<T: ToPrimitive>(value: &T) -> c_int {
+    // `to_i64` only fails for unsigned values above `i64::MAX`.
+    let wide = value.to_i64().unwrap_or(i64::MAX);
+    c_int::try_from(wide).unwrap_or(if wide < 0 { c_int::MIN } else { c_int::MAX })
+}
+
+/// Conversion of a float bound to the `double` libobs stores; every
+/// primitive number has one.
+fn to_c_double<T: ToPrimitive>(value: &T) -> f64 {
+    value.to_f64().unwrap_or_default()
+}
+
 impl<T: ToPrimitive> ObsProp for NumberProp<T> {
-    #[allow(
-        clippy::unwrap_used,
-        reason = "bounds that do not fit the C type panic; validating them in NumberProp is an API change, deferred"
-    )]
     unsafe fn add_to_props(self, p: *mut obs_properties_t, name: &CStr, description: &CStr) {
         match self.typ {
             NumberType::Integer => {
-                let min: c_int = NumCast::from(self.min).unwrap();
-                let max: c_int = NumCast::from(self.max).unwrap();
-                let step: c_int = NumCast::from(self.step).unwrap();
+                let min = saturate_to_c_int(&self.min);
+                let max = saturate_to_c_int(&self.max);
+                let step = saturate_to_c_int(&self.step);
 
                 if self.slider {
                     obs_properties_add_int_slider(
@@ -407,9 +417,9 @@ impl<T: ToPrimitive> ObsProp for NumberProp<T> {
                 }
             }
             NumberType::Float => {
-                let min: f64 = NumCast::from(self.min).unwrap();
-                let max: f64 = NumCast::from(self.max).unwrap();
-                let step: f64 = NumCast::from(self.step).unwrap();
+                let min = to_c_double(&self.min);
+                let max = to_c_double(&self.max);
+                let step = to_c_double(&self.step);
 
                 if self.slider {
                     obs_properties_add_float_slider(
@@ -588,5 +598,35 @@ impl ObsProp for EditableListProp {
             ptr_or_null(self.filter.as_deref()),
             ptr_or_null(self.default_path.as_deref()),
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn integer_bounds_saturate_to_c_int() {
+        let full_i64 = NumberProp::<i64>::new_int();
+        assert_eq!(saturate_to_c_int(&full_i64.min), c_int::MIN);
+        assert_eq!(saturate_to_c_int(&full_i64.max), c_int::MAX);
+
+        let unsigned = NumberProp::<u64>::new_int();
+        assert_eq!(saturate_to_c_int(&unsigned.min), 0);
+        assert_eq!(saturate_to_c_int(&unsigned.max), c_int::MAX);
+
+        assert_eq!(saturate_to_c_int(&42_u8), 42);
+        assert_eq!(saturate_to_c_int(&-7_i16), -7);
+    }
+
+    #[test]
+    fn float_bounds_widen_to_f64() {
+        let prop = NumberProp::<f32>::new_float(0.5);
+        // f32 -> f64 is exact, so the bits must match.
+        assert_eq!(
+            to_c_double(&prop.min).to_bits(),
+            f64::from(f32::MIN).to_bits()
+        );
+        assert_eq!(to_c_double(&prop.step).to_bits(), 0.5_f64.to_bits());
     }
 }
