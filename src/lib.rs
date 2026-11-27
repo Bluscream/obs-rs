@@ -1,13 +1,3 @@
-// Edition 2024 promotes calls to unsafe fns inside `unsafe fn` bodies into a
-// warn-by-default lint. Most of this crate predates that change; gate it off
-// crate-wide so we don't blanket-rewrite every callsite. New code should still
-// prefer explicit `unsafe { … }` blocks.
-#![allow(unsafe_op_in_unsafe_fn)]
-// This crate is the FFI layer: nearly every function wraps libobs, and its ~400
-// `unsafe` blocks predate the workspace SAFETY-comment rule. Documenting each
-// invariant is tracked separately; the lint stays on for the plugins.
-#![allow(clippy::undocumented_unsafe_blocks)]
-
 //! # `obs-rs`
 //!
 //! Safe Rust bindings for authoring [OBS Studio] plugins. The crate
