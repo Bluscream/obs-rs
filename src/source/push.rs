@@ -31,6 +31,7 @@ use obs_sys_rs::{
 use crate::media::video::VideoFormat;
 use crate::native_enum;
 use crate::wrapper::PtrWrapper;
+use crate::{Error, Result};
 
 use super::SourceRef;
 
@@ -166,6 +167,89 @@ impl<'a> SourceAudio<'a> {
     }
 }
 
+/// Lines libobs copies from each plane of an async frame of `format`;
+/// mirrors `copy_frame_data` in libobs/obs-source.c (0 = plane unused).
+fn video_plane_heights(format: VideoFormat, height: u32) -> [u32; 4] {
+    let half = height.div_ceil(2);
+    match format {
+        VideoFormat::I420 | VideoFormat::I010 => [height, half, half, 0],
+        VideoFormat::NV12 | VideoFormat::P010 => [height, half, 0, 0],
+        VideoFormat::I444 | VideoFormat::I422 | VideoFormat::I210 | VideoFormat::I412 => {
+            [height, height, height, 0]
+        }
+        VideoFormat::I40A => [height, half, half, height],
+        VideoFormat::I42A | VideoFormat::YUVA | VideoFormat::YA2L => [height; 4],
+        VideoFormat::None
+        | VideoFormat::YVYU
+        | VideoFormat::YUY2
+        | VideoFormat::UYVY
+        | VideoFormat::RGBA
+        | VideoFormat::BGRA
+        | VideoFormat::BGRX
+        | VideoFormat::Y800
+        | VideoFormat::BGR3
+        | VideoFormat::AYUV => [height, 0, 0, 0],
+    }
+}
+
+/// Checks that every plane holds the `linesize * lines` bytes libobs reads.
+fn check_video_planes(frame: &SourceVideoFrame<'_>) -> Result<()> {
+    let heights = video_plane_heights(frame.format, frame.height);
+    for (plane, lines) in frame.planes.iter().zip(heights) {
+        let needed = (plane.linesize as usize).saturating_mul(lines as usize);
+        if plane.data.len() < needed {
+            return Err(Error::BufferTooSmall {
+                needed,
+                actual: plane.data.len(),
+            });
+        }
+    }
+    Ok(())
+}
+
+/// Planes libobs reads and bytes per plane for `audio`; mirrors
+/// `get_audio_planes` / `get_audio_size` in libobs/media-io/audio-io.h.
+fn audio_plane_layout(audio: &SourceAudio<'_>) -> (usize, usize) {
+    let channels: usize = match audio.speakers {
+        Speakers::Unknown => 0,
+        Speakers::Mono => 1,
+        Speakers::Stereo => 2,
+        Speakers::TwoPoint1 => 3,
+        Speakers::FourPoint0 => 4,
+        Speakers::FourPoint1 => 5,
+        Speakers::FivePoint1 => 6,
+        Speakers::SevenPoint1 => 8,
+    };
+    let (bytes_per_sample, planar) = match audio.format {
+        AudioFormat::U8Bit => (1, false),
+        AudioFormat::U8BitPlanar => (1, true),
+        AudioFormat::Bit16 => (2, false),
+        AudioFormat::Bit16Planar => (2, true),
+        AudioFormat::Bit32 | AudioFormat::Float => (4, false),
+        AudioFormat::Bit32Planar | AudioFormat::FloatPlanar => (4, true),
+    };
+    let frames = audio.frames as usize;
+    if planar {
+        (channels, bytes_per_sample * frames)
+    } else {
+        (1, channels * bytes_per_sample * frames)
+    }
+}
+
+/// Checks that every plane libobs reads holds the bytes it reads.
+fn check_audio_planes(audio: &SourceAudio<'_>) -> Result<()> {
+    let (planes, needed) = audio_plane_layout(audio);
+    for plane in audio.planes.iter().take(planes) {
+        if plane.len() < needed {
+            return Err(Error::BufferTooSmall {
+                needed,
+                actual: plane.len(),
+            });
+        }
+    }
+    Ok(())
+}
+
 /// A `Send + Sync` handle to a source registered with `OBS_SOURCE_ASYNC_VIDEO`.
 ///
 /// Obtain via [`SourceRef::as_async_video`]. The only operation is
@@ -193,7 +277,14 @@ impl_ptr_wrapper!(
 impl AsyncVideoSource {
     /// Push a frame to the source's async video queue. OBS copies the buffer
     /// data; planes only need to live for the duration of this call.
-    pub fn output_video(&self, frame: &SourceVideoFrame<'_>) {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::BufferTooSmall`] if a plane is shorter than
+    /// `linesize` times the number of lines OBS copies from it for
+    /// `format`/`height`; nothing is pushed then.
+    pub fn output_video(&self, frame: &SourceVideoFrame<'_>) -> Result<()> {
+        check_video_planes(frame)?;
         // SAFETY: the struct is plain C data for which all-zero is a valid value
         // (null pointers, zero sizes).
         let mut raw: obs_source_frame = unsafe { std::mem::zeroed() };
@@ -207,9 +298,11 @@ impl AsyncVideoSource {
         raw.format = frame.format.as_raw();
         raw.flip = frame.flip;
         raw.full_range = frame.full_range;
-        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
-        // the other arguments point at locals that outlive the call.
-        unsafe { obs_source_output_video(self.inner, &raw const raw) }
+        // SAFETY: `self.inner` is the live source this handle holds a reference to;
+        // `raw` outlives the call and its planes hold the bytes libobs copies
+        // (checked above).
+        unsafe { obs_source_output_video(self.inner, &raw const raw) };
+        Ok(())
     }
 }
 
@@ -238,7 +331,14 @@ impl_ptr_wrapper!(
 
 impl AsyncAudioSource {
     /// Push an audio buffer to the source's audio queue. OBS copies internally.
-    pub fn output_audio(&self, audio: &SourceAudio<'_>) {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::BufferTooSmall`] if a plane OBS reads is shorter than
+    /// `frames` samples of `format` (times the channel count when
+    /// interleaved); nothing is pushed then.
+    pub fn output_audio(&self, audio: &SourceAudio<'_>) -> Result<()> {
+        check_audio_planes(audio)?;
         // SAFETY: the struct is plain C data for which all-zero is a valid value
         // (null pointers, zero sizes).
         let mut raw: obs_source_audio = unsafe { std::mem::zeroed() };
@@ -250,9 +350,11 @@ impl AsyncAudioSource {
         raw.format = audio.format.as_raw();
         raw.samples_per_sec = audio.samples_per_sec;
         raw.timestamp = audio.timestamp_ns;
-        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
-        // the other arguments point at locals that outlive the call.
-        unsafe { obs_source_output_audio(self.inner, &raw const raw) }
+        // SAFETY: `self.inner` is the live source this handle holds a reference to;
+        // `raw` outlives the call and its planes hold the bytes libobs reads
+        // (checked above).
+        unsafe { obs_source_output_audio(self.inner, &raw const raw) };
+        Ok(())
     }
 }
 
@@ -285,5 +387,67 @@ impl SourceRef {
         }
         // SAFETY: `self.inner` is the live object this wrapper holds a reference to.
         unsafe { AsyncAudioSource::from_raw(self.as_ptr_mut()) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn i420_needs_full_luma_and_half_height_chroma() {
+        let (y, u, v) = (vec![0; 4 * 3], vec![0; 2 * 2], vec![0; 2 * 2]);
+        let frame = SourceVideoFrame::new(VideoFormat::I420, 4, 3, 0)
+            .with_plane(0, &y, 4)
+            .with_plane(1, &u, 2)
+            .with_plane(2, &v, 2);
+        assert!(check_video_planes(&frame).is_ok());
+
+        let short = SourceVideoFrame::new(VideoFormat::I420, 4, 3, 0)
+            .with_plane(0, &y, 4)
+            .with_plane(1, &u[..3], 2)
+            .with_plane(2, &v, 2);
+        assert!(matches!(
+            check_video_planes(&short),
+            Err(Error::BufferTooSmall {
+                needed: 4,
+                actual: 3
+            })
+        ));
+    }
+
+    #[test]
+    fn packed_frame_taller_than_its_buffer_is_rejected() {
+        let rgba = vec![0; 16 * 2];
+        let frame = SourceVideoFrame::new(VideoFormat::RGBA, 4, 3, 0).with_plane(0, &rgba, 16);
+        assert!(matches!(
+            check_video_planes(&frame),
+            Err(Error::BufferTooSmall {
+                needed: 48,
+                actual: 32
+            })
+        ));
+    }
+
+    #[test]
+    fn audio_plane_sizes_follow_format_and_layout() {
+        let interleaved = vec![0; 2 * 2 * 10];
+        let stereo16 = SourceAudio::new(AudioFormat::Bit16, Speakers::Stereo, 48_000, 10, 0)
+            .with_plane(0, &interleaved);
+        assert_eq!(audio_plane_layout(&stereo16), (1, 40));
+        assert!(check_audio_planes(&stereo16).is_ok());
+
+        let left = vec![0; 4 * 10];
+        let planar = SourceAudio::new(AudioFormat::FloatPlanar, Speakers::Stereo, 48_000, 10, 0)
+            .with_plane(0, &left);
+        assert_eq!(audio_plane_layout(&planar), (2, 40));
+        // The right channel's plane is missing (empty).
+        assert!(matches!(
+            check_audio_planes(&planar),
+            Err(Error::BufferTooSmall {
+                needed: 40,
+                actual: 0
+            })
+        ));
     }
 }
