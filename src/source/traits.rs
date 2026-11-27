@@ -37,6 +37,10 @@ pub trait Sourceable: Sized {
     ///
     /// Called by OBS each time a new source of this type is created.
     ///
+    /// Do not keep `source` itself in the returned instance: it holds a strong
+    /// reference, so the source would keep itself alive and never be destroyed.
+    /// Keep [`source.downgrade()`](crate::source::WeakSourceRef) and upgrade it when needed.
+    ///
     /// # Errors
     ///
     /// Return a [`CreateError`] if the source cannot be set up; the error is logged and

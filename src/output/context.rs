@@ -47,6 +47,20 @@ impl_ptr_wrapper!(
     obs_output_release
 );
 
+use obs_sys_rs::{
+    obs_output_get_weak_output, obs_weak_output_addref, obs_weak_output_get_output,
+    obs_weak_output_release, obs_weak_output_t,
+};
+impl_weak_ref!(
+    WeakOutputRef,
+    OutputRef,
+    obs_weak_output_t,
+    obs_output_get_weak_output,
+    obs_weak_output_get_output,
+    obs_weak_output_addref,
+    obs_weak_output_release
+);
+
 /// Collects a reference to each enumerated object into the `Vec<OutputRef>`
 /// behind `params`.
 unsafe extern "C" fn enum_proc(params: *mut std::ffi::c_void, output: *mut obs_output_t) -> bool {

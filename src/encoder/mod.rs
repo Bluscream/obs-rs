@@ -210,6 +210,20 @@ impl_ptr_wrapper!(
     obs_encoder_release
 );
 
+use obs_sys_rs::{
+    obs_encoder_get_weak_encoder, obs_weak_encoder_addref, obs_weak_encoder_get_encoder,
+    obs_weak_encoder_release, obs_weak_encoder_t,
+};
+impl_weak_ref!(
+    WeakEncoderRef,
+    EncoderRef,
+    obs_weak_encoder_t,
+    obs_encoder_get_weak_encoder,
+    obs_weak_encoder_get_encoder,
+    obs_weak_encoder_addref,
+    obs_weak_encoder_release
+);
+
 impl EncoderRef {
     /// Creates a new, privately owned video encoder of the registered type
     /// `id` (`obs_video_encoder_create`).

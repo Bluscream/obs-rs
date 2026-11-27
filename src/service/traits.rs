@@ -28,6 +28,10 @@ pub trait Serviceable: Sized {
     /// Called by OBS each time a service of this type is created, either
     /// from saved settings or via `obs_service_create`.
     ///
+    /// Do not keep `service` itself in the returned instance: it holds a strong
+    /// reference, so the service would keep itself alive and never be destroyed.
+    /// Keep [`service.downgrade()`](crate::service::WeakServiceRef) and upgrade it when needed.
+    ///
     /// # Errors
     ///
     /// Return a [`CreateError`] if the service cannot be set up; the error is logged and

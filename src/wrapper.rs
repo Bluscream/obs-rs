@@ -222,3 +222,67 @@ macro_rules! impl_ptr_wrapper {
         }
     };
 }
+
+/// Defines a weak reference type for a reference-counted wrapper: it does
+/// not keep the object alive and can be upgraded while the object exists.
+/// Instance data should hold this (not the strong wrapper passed to
+/// `create`), or the object keeps itself alive and is never destroyed.
+macro_rules! impl_weak_ref {
+    ($weak:ident, $strong:ident, $raw:ty, $downgrade:ident, $upgrade:ident, $addref:ident, $release:ident) => {
+        #[doc = concat!("A weak reference to a [`", stringify!($strong), "`].")]
+        ///
+        /// It does not keep the object alive: [`upgrade`](Self::upgrade)
+        /// returns `None` once libobs has destroyed it. Store this in
+        /// instance data instead of the strong handle `create` receives,
+        /// which would keep the instance alive forever.
+        pub struct $weak(*mut $raw);
+
+        // SAFETY: libobs refcounts weak references atomically, and upgrading
+        // one is thread-safe.
+        unsafe impl Send for $weak {}
+        // SAFETY: as for `Send`; `&self` only upgrades the reference.
+        unsafe impl Sync for $weak {}
+
+        impl $weak {
+            /// Returns a strong reference if the object still exists.
+            #[must_use]
+            pub fn upgrade(&self) -> Option<$strong> {
+                // SAFETY: `self.0` is our live weak reference; libobs returns null
+                // or a new strong reference, which the wrapper takes over.
+                unsafe {
+                    <$strong as $crate::wrapper::PtrWrapper>::from_raw_unchecked($upgrade(self.0))
+                }
+            }
+        }
+
+        impl $strong {
+            /// Returns a weak reference to this object.
+            #[must_use]
+            pub fn downgrade(&self) -> $weak {
+                // SAFETY: `self` is live; libobs returns a new weak reference.
+                $weak(unsafe { $downgrade($crate::wrapper::PtrWrapper::as_ptr_mut(self)) })
+            }
+        }
+
+        impl Clone for $weak {
+            fn clone(&self) -> Self {
+                // SAFETY: `self.0` is a live weak reference; the clone owns another.
+                unsafe { $addref(self.0) };
+                Self(self.0)
+            }
+        }
+
+        impl Drop for $weak {
+            fn drop(&mut self) {
+                // SAFETY: releases the weak reference this value owns, exactly once.
+                unsafe { $release(self.0) };
+            }
+        }
+
+        impl std::fmt::Debug for $weak {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.debug_tuple(stringify!($weak)).field(&self.0).finish()
+            }
+        }
+    };
+}

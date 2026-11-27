@@ -167,6 +167,20 @@ impl_ptr_wrapper!(
     obs_service_release
 );
 
+use obs_sys_rs::{
+    obs_service_get_weak_service, obs_weak_service_addref, obs_weak_service_get_service,
+    obs_weak_service_release, obs_weak_service_t,
+};
+impl_weak_ref!(
+    WeakServiceRef,
+    ServiceRef,
+    obs_weak_service_t,
+    obs_service_get_weak_service,
+    obs_weak_service_get_service,
+    obs_weak_service_addref,
+    obs_weak_service_release
+);
+
 /// Collects a reference to each enumerated object into the `Vec<ServiceRef>`
 /// behind `params`.
 unsafe extern "C" fn enum_proc(params: *mut std::ffi::c_void, service: *mut obs_service_t) -> bool {

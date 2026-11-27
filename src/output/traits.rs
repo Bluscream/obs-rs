@@ -26,6 +26,10 @@ pub trait Outputable: Sized {
     ///
     /// Called by OBS each time a new output of this type is created.
     ///
+    /// Do not keep `output` itself in the returned instance: it holds a strong
+    /// reference, so the output would keep itself alive and never be destroyed.
+    /// Keep [`output.downgrade()`](crate::output::WeakOutputRef) and upgrade it when needed.
+    ///
     /// # Errors
     ///
     /// Return a [`CreateError`] if the output cannot be set up; the error is logged and
