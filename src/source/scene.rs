@@ -143,26 +143,10 @@ impl SceneRef {
         SourceRef::from_raw(ptr).expect("obs_scene_get_source")
     }
 
-    /// Adds `source` to the scene and returns the resulting scene item.
-    ///
-    /// # Panics
-    ///
-    /// Panics if libobs refuses to add the source; see
-    /// [`try_add_source`](Self::try_add_source).
-    #[must_use]
-    #[allow(
-        clippy::expect_used,
-        clippy::needless_pass_by_value,
-        reason = "documented panic; a fallible signature is an API change, deferred (try_add_source is the fallible form)"
-    )]
-    pub fn add_source(&self, source: SourceRef) -> SceneItemRef {
-        self.try_add_source(&source).expect("obs_scene_add")
-    }
-
     /// Adds `source` to the scene, returning the new scene item, or `None`
     /// if libobs refuses (for example, when it would create a cycle).
     #[must_use]
-    pub fn try_add_source(&self, source: &SourceRef) -> Option<SceneItemRef> {
+    pub fn add_source(&self, source: &SourceRef) -> Option<SceneItemRef> {
         // Docs: "A new scene item for a source within a scene. Does not
         // increment the reference"; from_raw takes one.
         SceneItemRef::from_raw(unsafe { obs_scene_add(self.inner, source.as_ptr_mut()) })
