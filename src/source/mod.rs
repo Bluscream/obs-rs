@@ -339,18 +339,16 @@ impl SourceRef {
 
     /// Renames the source instance.
     ///
-    /// # Panics
+    /// # Errors
     ///
-    /// Panics if `name` contains an interior nul byte.
-    #[allow(
-        clippy::unwrap_used,
-        reason = "documented panic; a fallible signature is an API change, deferred"
-    )]
-    pub fn set_name(&mut self, name: &str) {
-        let cstr = CString::new(name).unwrap();
+    /// Returns [`Error::NulError`] if `name` contains an interior NUL byte;
+    /// the source keeps its old name.
+    pub fn set_name(&mut self, name: &str) -> Result<()> {
+        let cstr = CString::new(name)?;
         unsafe {
             obs_source_set_name(self.inner, cstr.as_ptr());
         }
+        Ok(())
     }
 
     /// Returns the source's render width, in pixels.
