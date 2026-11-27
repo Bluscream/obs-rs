@@ -639,10 +639,28 @@ impl GraphicsTexture {
     ///
     /// `linesize` is the source stride in bytes. When `invert` is true,
     /// the source rows are uploaded bottom-up.
-    pub fn set_image(&mut self, data: &[u8], linesize: u32, invert: bool) {
-        GraphicsGuard::with_enter(|| unsafe {
-            gs_texture_set_image(self.raw, data.as_ptr(), linesize, invert);
-        });
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::BufferTooSmall`] if `data` is shorter than
+    /// `linesize * height`, which libobs would read past the end of.
+    pub fn set_image(&mut self, data: &[u8], linesize: u32, invert: bool) -> Result<()> {
+        GraphicsGuard::with_enter(|| {
+            // SAFETY: we are inside the graphics context and `self.raw` is the
+            // texture this wrapper owns.
+            let height = unsafe { gs_texture_get_height(self.raw) };
+            let needed = (linesize as usize).saturating_mul(height as usize);
+            if data.len() < needed {
+                return Err(Error::BufferTooSmall {
+                    needed,
+                    actual: data.len(),
+                });
+            }
+            // SAFETY: as above, and `data` holds the `linesize * height` bytes
+            // libobs reads.
+            unsafe { gs_texture_set_image(self.raw, data.as_ptr(), linesize, invert) };
+            Ok(())
+        })
     }
 
     /// Draws the texture as an OBS source quad at `(x, y)` sized
@@ -705,7 +723,8 @@ impl<'tex> MappedTexture<'tex> {
         if !map_result {
             return Err(Error::ObsError(-1));
         }
-        let len = (linesize * tex.height()) as usize;
+        // In usize: `linesize * height` can overflow u32 for large textures.
+        let len = (linesize as usize).saturating_mul(tex.height() as usize);
         Ok(Self { tex, ptr, len })
     }
 

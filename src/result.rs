@@ -35,6 +35,15 @@ pub enum Error {
     /// A filesystem path was not valid UTF-8.
     #[error("Path Error: utf8")]
     PathUtf8,
+
+    /// A buffer handed to OBS is shorter than the data OBS will read.
+    #[error("Buffer too small: {needed} bytes needed, {actual} given")]
+    BufferTooSmall {
+        /// Bytes OBS reads.
+        needed: usize,
+        /// Bytes in the buffer.
+        actual: usize,
+    },
 }
 
 /// Extension methods for converting [`Option`] values into `obs-rs`
