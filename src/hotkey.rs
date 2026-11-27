@@ -9,7 +9,7 @@ use obs_sys_rs::{obs_hotkey_get_id, obs_hotkey_id, obs_hotkey_t};
 /// with the closure that fires when the hotkey is triggered. The closure
 /// receives a mutable reference to the live [`Hotkey`] state and to the
 /// owning instance (the type parameter `T`).
-pub type HotkeyCallbacks<T> = Vec<(CString, CString, Box<dyn FnMut(&mut Hotkey, &mut T)>)>;
+pub(crate) type HotkeyCallbacks<T> = Vec<(CString, CString, Box<dyn FnMut(&mut Hotkey, &mut T)>)>;
 
 /// A live OBS hotkey passed to a registered callback.
 ///
@@ -28,6 +28,7 @@ impl Hotkey {
     }
 
     /// Returns the hotkey's libobs identifier.
+    #[must_use]
     pub fn id(&self) -> obs_hotkey_id {
         // SAFETY: `self.key` is the live hotkey libobs passed to the callback that made
         // this wrapper.
