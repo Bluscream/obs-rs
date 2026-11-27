@@ -31,30 +31,38 @@ impl AudioDataContext {
         unsafe { self.pointer.as_ref() }.map_or(0, |data| data.frames as usize)
     }
 
-    /// Returns the number of channels in the buffer (0 for a null pointer).
+    /// Returns the number of channels in the buffer: the planes libobs
+    /// filled, which are the leading non-null ones (0 for a null pointer).
     #[must_use]
     pub fn channels(&self) -> usize {
-        unsafe { self.pointer.as_ref() }.map_or(0, |data| data.data.len())
+        unsafe { self.pointer.as_ref() }.map_or(0, |data| {
+            data.data
+                .iter()
+                .take_while(|plane| !plane.is_null())
+                .count()
+        })
     }
 
     /// Returns a mutable `f32` slice over the named channel.
     ///
-    /// Returns `None` if `channel` is out of range. Mutations to the
-    /// slice are visible to downstream filters and outputs.
+    /// Returns `None` if `channel` is out of range (including planes the
+    /// buffer does not use). Mutations to the slice are visible to
+    /// downstream filters and outputs.
     pub fn get_channel_as_mut_slice(&mut self, channel: usize) -> Option<&'_ mut [f32]> {
         unsafe {
-            let data = self.pointer.as_ref()?.data;
-
-            if channel >= data.len() {
+            let audio = self.pointer.as_ref()?;
+            // Planes past the buffer's channel count are null.
+            let plane = *audio.data.get(channel)?;
+            if plane.is_null() {
                 return None;
             }
-
-            let frames = self.pointer.as_ref()?.frames;
-
             // libobs allocates float planes with its 16-byte-aligned allocator.
             #[allow(clippy::cast_ptr_alignment)]
-            let plane = data[channel].cast::<f32>();
-            Some(core::slice::from_raw_parts_mut(plane, frames as usize))
+            let plane = plane.cast::<f32>();
+            Some(core::slice::from_raw_parts_mut(
+                plane,
+                audio.frames as usize,
+            ))
         }
     }
 }
@@ -168,5 +176,28 @@ impl AudioRef {
     #[must_use]
     pub fn channels(&self) -> usize {
         unsafe { audio_output_get_channels(self.pointer) }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unused_planes_are_not_channels() {
+        let mut left = [0.0_f32; 4];
+        let mut raw = obs_audio_data::default();
+        raw.data[0] = left.as_mut_ptr().cast();
+        raw.frames = 4;
+        // SAFETY: `raw` and `left` outlive the context and are not otherwise used.
+        let mut context = unsafe { AudioDataContext::from_raw(&raw mut raw) };
+
+        assert_eq!(context.channels(), 1);
+        assert_eq!(
+            context.get_channel_as_mut_slice(0).map(|s| s.len()),
+            Some(4)
+        );
+        assert!(context.get_channel_as_mut_slice(1).is_none());
+        assert!(context.get_channel_as_mut_slice(8).is_none());
     }
 }
