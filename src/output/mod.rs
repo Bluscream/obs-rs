@@ -114,6 +114,18 @@ impl<D: Outputable> OutputInfoBuilder<D> {
         }
     }
 
+    /// Adds `OBS_OUTPUT_*` flags that no callback implies.
+    ///
+    /// `build` derives the flags of raw outputs from the callbacks you
+    /// enable, but an encoded output (`enable_encoded_packet`) must also
+    /// say which media it carries, e.g. `OBS_OUTPUT_AUDIO` for an
+    /// audio-only encoded output; libobs refuses to start it otherwise.
+    #[must_use]
+    pub fn with_flags(mut self, flags: u32) -> Self {
+        self.info.flags |= flags;
+        self
+    }
+
     /// Finalizes the builder into an [`OutputInfo`] suitable for
     /// [`LoadContext::register_output`].
     ///
