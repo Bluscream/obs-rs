@@ -72,10 +72,9 @@ use obs_sys_rs::{
     obs_frontend_get_last_screenshot, obs_frontend_get_locale_string, obs_frontend_get_main_window,
     obs_frontend_get_main_window_handle, obs_frontend_get_profile_config,
     obs_frontend_get_recording_output, obs_frontend_get_replay_buffer_output,
-    obs_frontend_get_streaming_output, obs_frontend_get_streaming_service,
-    obs_frontend_get_system_tray, obs_frontend_get_tbar_position,
-    obs_frontend_get_transition_duration, obs_frontend_get_virtualcam_output,
-    obs_frontend_is_theme_dark, obs_frontend_open_projector,
+    obs_frontend_get_streaming_output, obs_frontend_get_system_tray,
+    obs_frontend_get_tbar_position, obs_frontend_get_transition_duration,
+    obs_frontend_get_virtualcam_output, obs_frontend_is_theme_dark, obs_frontend_open_projector,
     obs_frontend_open_sceneitem_edit_transform, obs_frontend_open_source_filters,
     obs_frontend_open_source_interaction, obs_frontend_open_source_properties,
     obs_frontend_pop_ui_translation, obs_frontend_preview_enabled,
@@ -85,15 +84,14 @@ use obs_sys_rs::{
     obs_frontend_recording_start, obs_frontend_recording_stop, obs_frontend_release_tbar,
     obs_frontend_replay_buffer_active, obs_frontend_replay_buffer_save,
     obs_frontend_replay_buffer_start, obs_frontend_replay_buffer_stop, obs_frontend_reset_video,
-    obs_frontend_save, obs_frontend_save_streaming_service, obs_frontend_set_current_preview_scene,
-    obs_frontend_set_current_profile, obs_frontend_set_current_scene,
-    obs_frontend_set_current_scene_collection, obs_frontend_set_current_transition,
-    obs_frontend_set_preview_enabled, obs_frontend_set_preview_program_mode,
-    obs_frontend_set_streaming_service, obs_frontend_set_tbar_position,
+    obs_frontend_save, obs_frontend_set_current_preview_scene, obs_frontend_set_current_profile,
+    obs_frontend_set_current_scene, obs_frontend_set_current_scene_collection,
+    obs_frontend_set_current_transition, obs_frontend_set_preview_enabled,
+    obs_frontend_set_preview_program_mode, obs_frontend_set_tbar_position,
     obs_frontend_set_transition_duration, obs_frontend_start_virtualcam,
     obs_frontend_stop_virtualcam, obs_frontend_streaming_active, obs_frontend_streaming_start,
     obs_frontend_streaming_stop, obs_frontend_take_screenshot, obs_frontend_take_source_screenshot,
-    obs_frontend_virtualcam_active, obs_service_t,
+    obs_frontend_virtualcam_active,
 };
 #[cfg(any(feature = "obs-31", feature = "obs-32"))]
 use obs_sys_rs::{obs_frontend_get_app_config, obs_frontend_get_user_config};
@@ -105,6 +103,7 @@ mod callbacks;
 mod event;
 mod lists;
 mod qt;
+mod service;
 
 #[cfg(feature = "obs-32")]
 mod canvas;
@@ -115,12 +114,7 @@ pub use canvas::*;
 pub use event::*;
 pub use lists::*;
 pub use qt::*;
-
-/// Opaque pointer to an `obs_service_t`.
-///
-/// There is no safe `ServiceRef` wrapper yet; if you need to call into
-/// `obs_service_*` functions, do so manually via [`obs_sys_rs`].
-pub type ServiceHandle = *mut obs_service_t;
+pub use service::*;
 
 /// Opaque pointer to an OBS `config_t`.
 ///
@@ -497,39 +491,6 @@ impl Drop for DeferSaveGuard {
     fn drop(&mut self) {
         defer_save_end();
     }
-}
-
-// ---------------------------------------------------------------------------
-// Streaming service
-// ---------------------------------------------------------------------------
-
-/// Returns the currently-configured streaming service handle.
-///
-/// This is an unsafe handle because there is no `ServiceRef` wrapper yet.
-/// The pointer is owned by OBS and must not be released.
-///
-/// # Safety
-///
-/// Caller must not retain the pointer past the active session and must not
-/// call `obs_service_release` on it.
-pub unsafe fn streaming_service() -> ServiceHandle {
-    unsafe { obs_frontend_get_streaming_service() }
-}
-
-/// Replaces the configured streaming service.
-///
-/// # Safety
-///
-/// `service` must be a valid `obs_service_t*` created by `obs_service_create`
-/// (or an existing handle obtained from OBS). Ownership semantics follow the
-/// underlying C API.
-pub unsafe fn set_streaming_service(service: ServiceHandle) {
-    unsafe { obs_frontend_set_streaming_service(service) }
-}
-
-/// Persists changes to the streaming service.
-pub fn save_streaming_service() {
-    unsafe { obs_frontend_save_streaming_service() }
 }
 
 // ---------------------------------------------------------------------------

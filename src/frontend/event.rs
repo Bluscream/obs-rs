@@ -194,3 +194,52 @@ impl Drop for EventCallbackHandle {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn lifecycle_events_round_trip_through_native_values() {
+        let cases = [
+            (
+                obs_frontend_event_OBS_FRONTEND_EVENT_STREAMING_STARTING,
+                Event::StreamingStarting,
+            ),
+            (
+                obs_frontend_event_OBS_FRONTEND_EVENT_STREAMING_STARTED,
+                Event::StreamingStarted,
+            ),
+            (
+                obs_frontend_event_OBS_FRONTEND_EVENT_STREAMING_STOPPING,
+                Event::StreamingStopping,
+            ),
+            (
+                obs_frontend_event_OBS_FRONTEND_EVENT_STREAMING_STOPPED,
+                Event::StreamingStopped,
+            ),
+            (
+                obs_frontend_event_OBS_FRONTEND_EVENT_RECORDING_STARTED,
+                Event::RecordingStarted,
+            ),
+            (
+                obs_frontend_event_OBS_FRONTEND_EVENT_RECORDING_STOPPED,
+                Event::RecordingStopped,
+            ),
+            (obs_frontend_event_OBS_FRONTEND_EVENT_EXIT, Event::Exit),
+            (
+                obs_frontend_event_OBS_FRONTEND_EVENT_FINISHED_LOADING,
+                Event::FinishedLoading,
+            ),
+        ];
+        for (raw, event) in cases {
+            assert_eq!(Event::from_raw(raw).ok(), Some(event));
+            assert_eq!(event.as_raw(), raw);
+        }
+    }
+
+    #[test]
+    fn unknown_native_value_is_rejected() {
+        assert!(Event::from_raw(obs_frontend_event::MAX).is_err());
+    }
+}
