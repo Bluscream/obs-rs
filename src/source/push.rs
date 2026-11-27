@@ -22,9 +22,7 @@ use obs_sys_rs::{
     audio_format_AUDIO_FORMAT_32BIT_PLANAR, audio_format_AUDIO_FORMAT_FLOAT,
     audio_format_AUDIO_FORMAT_FLOAT_PLANAR, audio_format_AUDIO_FORMAT_U8BIT,
     audio_format_AUDIO_FORMAT_U8BIT_PLANAR, obs_source_audio, obs_source_frame,
-    obs_source_get_output_flags, obs_source_get_weak_source, obs_source_output_audio,
-    obs_source_output_video, obs_source_release, obs_source_t, obs_weak_source_addref,
-    obs_weak_source_get_source, obs_weak_source_release, obs_weak_source_t, speaker_layout,
+    obs_source_get_output_flags, obs_source_output_audio, obs_source_output_video, speaker_layout,
     speaker_layout_SPEAKERS_2POINT1, speaker_layout_SPEAKERS_4POINT0,
     speaker_layout_SPEAKERS_4POINT1, speaker_layout_SPEAKERS_5POINT1,
     speaker_layout_SPEAKERS_7POINT1, speaker_layout_SPEAKERS_MONO, speaker_layout_SPEAKERS_STEREO,
@@ -36,7 +34,7 @@ use crate::native_enum;
 use crate::wrapper::PtrWrapper;
 use crate::{Error, Result};
 
-use super::SourceRef;
+use super::{SourceRef, WeakSourceRef};
 
 native_enum!(AudioFormat, audio_format {
     U8Bit => AUDIO_FORMAT_U8BIT,
@@ -253,52 +251,6 @@ fn check_audio_planes(audio: &SourceAudio<'_>) -> Result<()> {
     Ok(())
 }
 
-/// A weak, thread-safe reference to a source, upgraded for each push.
-struct WeakSource(*mut obs_weak_source_t);
-
-// SAFETY: weak references are atomically refcounted, and upgrading one with
-// `obs_weak_source_get_source` is thread-safe.
-unsafe impl Send for WeakSource {}
-// SAFETY: as for `Send`; `&self` only upgrades the reference.
-unsafe impl Sync for WeakSource {}
-
-impl WeakSource {
-    fn new(source: &SourceRef) -> Self {
-        // SAFETY: `source` is live; this returns a new weak reference to it.
-        Self(unsafe { obs_source_get_weak_source(source.as_ptr_mut()) })
-    }
-
-    /// Runs `push` with a strong reference held for its duration, or
-    /// returns `None` once the source has been destroyed.
-    fn with_source<R>(&self, push: impl FnOnce(*mut obs_source_t) -> R) -> Option<R> {
-        // SAFETY: `self.0` is our live weak reference; libobs returns null or a
-        // new strong reference.
-        let source = unsafe { obs_weak_source_get_source(self.0) };
-        if source.is_null() {
-            return None;
-        }
-        let result = push(source);
-        // SAFETY: releases the strong reference taken above, exactly once.
-        unsafe { obs_source_release(source) };
-        Some(result)
-    }
-}
-
-impl Clone for WeakSource {
-    fn clone(&self) -> Self {
-        // SAFETY: `self.0` is a live weak reference; the clone owns another one.
-        unsafe { obs_weak_source_addref(self.0) };
-        Self(self.0)
-    }
-}
-
-impl Drop for WeakSource {
-    fn drop(&mut self) {
-        // SAFETY: releases the weak reference this value owns, exactly once.
-        unsafe { obs_weak_source_release(self.0) };
-    }
-}
-
 /// The error a push returns once OBS has destroyed the source.
 const SOURCE_GONE: Error = Error::NulPointer("async source was destroyed");
 
@@ -310,7 +262,7 @@ const SOURCE_GONE: Error = Error::NulPointer("async source was destroyed");
 /// source alive.
 #[derive(Clone)]
 pub struct AsyncVideoSource {
-    weak: WeakSource,
+    weak: WeakSourceRef,
 }
 
 impl AsyncVideoSource {
@@ -338,13 +290,11 @@ impl AsyncVideoSource {
         raw.format = frame.format.as_raw();
         raw.flip = frame.flip;
         raw.full_range = frame.full_range;
-        self.weak
-            .with_source(|source| {
-                // SAFETY: `source` is held live by `with_source`; `raw` outlives the
-                // call and its planes hold the bytes libobs copies (checked above).
-                unsafe { obs_source_output_video(source, &raw const raw) };
-            })
-            .ok_or(SOURCE_GONE)
+        let source = self.weak.upgrade().ok_or(SOURCE_GONE)?;
+        // SAFETY: `source` is a strong reference held for the call; `raw` outlives
+        // it and its planes hold the bytes libobs copies (checked above).
+        unsafe { obs_source_output_video(source.as_ptr_mut(), &raw const raw) };
+        Ok(())
     }
 }
 
@@ -355,7 +305,7 @@ impl AsyncVideoSource {
 /// [`AsyncVideoSource`].
 #[derive(Clone)]
 pub struct AsyncAudioSource {
-    weak: WeakSource,
+    weak: WeakSourceRef,
 }
 
 impl AsyncAudioSource {
@@ -380,13 +330,11 @@ impl AsyncAudioSource {
         raw.format = audio.format.as_raw();
         raw.samples_per_sec = audio.samples_per_sec;
         raw.timestamp = audio.timestamp_ns;
-        self.weak
-            .with_source(|source| {
-                // SAFETY: `source` is held live by `with_source`; `raw` outlives the
-                // call and its planes hold the bytes libobs reads (checked above).
-                unsafe { obs_source_output_audio(source, &raw const raw) };
-            })
-            .ok_or(SOURCE_GONE)
+        let source = self.weak.upgrade().ok_or(SOURCE_GONE)?;
+        // SAFETY: `source` is a strong reference held for the call; `raw` outlives
+        // it and its planes hold the bytes libobs reads (checked above).
+        unsafe { obs_source_output_audio(source.as_ptr_mut(), &raw const raw) };
+        Ok(())
     }
 }
 
@@ -405,7 +353,7 @@ impl SourceRef {
             return None;
         }
         Some(AsyncVideoSource {
-            weak: WeakSource::new(self),
+            weak: self.downgrade(),
         })
     }
 
@@ -419,7 +367,7 @@ impl SourceRef {
             return None;
         }
         Some(AsyncAudioSource {
-            weak: WeakSource::new(self),
+            weak: self.downgrade(),
         })
     }
 }
