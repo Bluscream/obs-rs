@@ -23,3 +23,6 @@ obs-33 = ["obs-rs/obs-33"]
 [lib]
 name = "frontend_dock_example"
 crate-type = ["cdylib"]
+
+[lints]
+workspace = true

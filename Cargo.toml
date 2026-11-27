@@ -15,6 +15,20 @@ repository = "https://github.com/liveonassist/obs-rs"
 [workspace]
 members = ["obs-sys-rs", "plugins/*"]
 
+# Lint configuration for every member; members opt in with `[lints] workspace = true`.
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+too_many_lines = "warn"
+unwrap_used = "warn"
+expect_used = "warn"
+undocumented_unsafe_blocks = "warn"
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+
+[lints]
+workspace = true
+
 [features]
 default = ["obs-33", "frontend-api"]
 obs-30 = ["obs-sys-rs/obs-30"]

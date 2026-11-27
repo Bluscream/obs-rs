@@ -55,3 +55,6 @@ obs-33 = ["obs-rs/obs-33"]
 [lib]
 name = "avatarplugin"
 crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
