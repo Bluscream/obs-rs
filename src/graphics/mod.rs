@@ -578,9 +578,11 @@ macro_rules! vector_impls {
             }
 
             #[inline]
+            /// Whether every component is within `epsilon` of `input`'s
+            /// (libobs's `vec*_close`).
             pub fn close(&mut self, input: &$rust_name, epsilon: f32) -> bool {
                 $(
-                    (self.$component() - input.$component()).abs() > epsilon &&
+                    (self.$component() - input.$component()).abs() <= epsilon &&
                 )* true
             }
 
@@ -818,5 +820,20 @@ impl Drop for MappedTexture<'_> {
         GraphicsGuard::with_enter(|| unsafe {
             gs_texture_unmap(self.tex.as_ptr());
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_means_every_component_within_epsilon() {
+        let mut a = Vec3::new(1.0, 2.0, 3.0);
+        assert!(a.close(&Vec3::new(1.0, 2.0, 3.0), 1e-6));
+        assert!(a.close(&Vec3::new(1.05, 2.0, 3.0), 0.1));
+        // One component off is enough to be "not close".
+        assert!(!a.close(&Vec3::new(1.0, 2.5, 3.0), 0.1));
+        assert!(!a.close(&Vec3::new(9.0, 9.0, 9.0), 0.1));
     }
 }
