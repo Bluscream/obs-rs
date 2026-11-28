@@ -2,7 +2,7 @@
 //! profile's `basic.ini` (video, output and audio settings) and the
 //! user-level config.
 //!
-//! A [`Config`] borrows a pointer OBS owns. OBS replaces the profile config
+//! A [`Config`](crate::frontend::config::Config) borrows a pointer OBS owns. OBS replaces the profile config
 //! when the user switches profile, so get a fresh one for each piece of work
 //! on the UI thread instead of keeping it (it is neither `Send` nor stored by
 //! the SDK).

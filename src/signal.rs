@@ -1,7 +1,7 @@
 //! libobs signals: the global handler (`source_create`, `source_destroy`,
 //! …) and each source's own (`audio_monitoring`, `mute`, …).
 //!
-//! A [`SignalConnection`] disconnects when dropped. libobs calls handlers on
+//! A [`SignalConnection`](crate::signal::SignalConnection) disconnects when dropped. libobs calls handlers on
 //! whichever thread emits the signal, so callbacks must be `Send`.
 //!
 //! A connection to a source's handler must be dropped before the source is
