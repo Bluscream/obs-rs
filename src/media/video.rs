@@ -199,6 +199,7 @@ pub struct VideoInfo {
 ///
 /// Returned by [`VideoInfo::frame_size`]; used by callers that need to
 /// allocate or size buffers for a frame in a specific [`VideoFormat`].
+#[derive(Debug)]
 pub enum FrameSize {
     /// The format is unknown or has zero planes.
     Unknown,

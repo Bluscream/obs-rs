@@ -87,7 +87,7 @@ pub fn stream_target() -> Option<StreamTarget> {
 pub fn set_custom_stream_target(target: &StreamTarget) -> Result<ServiceRef> {
     let settings = custom_service_settings(target)?;
     // Same instance name OBS Studio gives the service it creates itself.
-    let service = ServiceRef::new(CUSTOM_SERVICE_ID, c"default_service", Some(settings))?;
+    let service = ServiceRef::new(CUSTOM_SERVICE_ID, c"default_service", Some(&settings))?;
     set_streaming_service(&service);
     save_streaming_service();
     Ok(service)

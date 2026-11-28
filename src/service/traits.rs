@@ -4,7 +4,7 @@ use crate::output::OutputRef;
 use crate::source::traits::CreateError;
 use crate::{prelude::DataObj, properties::Properties};
 
-use super::context::{ConnectInfo, CreatableServiceContext, Resolution, ServiceRef};
+use super::context::{ConnectInfo, CreatableServiceContext, Resolution};
 
 /// The mandatory trait every service must implement.
 ///
@@ -28,14 +28,15 @@ pub trait Serviceable: Sized {
     /// Called by OBS each time a service of this type is created, either
     /// from saved settings or via `obs_service_create`.
     ///
+    /// Unlike the other `create` callbacks this gets no handle to the object:
+    /// libobs calls it before the service can be referenced (its refcount
+    /// is initialised afterwards), so no `ServiceRef` can exist yet.
+    ///
     /// # Errors
     ///
     /// Return a [`CreateError`] if the service cannot be set up; the error is logged and
     /// the create callback reports failure to OBS by returning null.
-    fn create(
-        context: &mut CreatableServiceContext<'_>,
-        service: ServiceRef,
-    ) -> Result<Self, CreateError>;
+    fn create(context: &mut CreatableServiceContext<'_>) -> Result<Self, CreateError>;
 }
 
 /// Provides a localized, user-visible display name for the service.

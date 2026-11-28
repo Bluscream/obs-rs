@@ -5,7 +5,7 @@ use obs_rs::{
     source::{
         CreateError, GetHeightSource, GetNameSource, GetPropertiesSource, GetWidthSource,
         KeyClickSource, MouseButton, MouseClickSource, MouseMoveSource, SourceRef, SourceType,
-        Sourceable, UpdateSource, VideoRenderSource, VideoTickSource,
+        Sourceable, UpdateSource, VideoRenderSource, VideoTickSource, WeakSourceRef,
     },
 };
 use std::borrow::Cow;
@@ -94,8 +94,9 @@ impl Drop for TextureCache {
 /// Главный источник аватара
 #[allow(dead_code)] // a few fields are state held for OBS lifetime guarantees and aren't read directly
 struct AvatarSource {
-    /// Ссылка на источник
-    source: SourceRef,
+    /// Weak handle to our own source: a strong `SourceRef` here would keep
+    /// the source alive forever.
+    source: WeakSourceRef,
 
     /// Avatar loader с кэшированием
     loader: AvatarLoader,
@@ -241,7 +242,7 @@ impl Sourceable for AvatarSource {
         }
 
         Ok(Self {
-            source,
+            source: source.downgrade(),
             loader: AvatarLoader::new(),
             texture_cache: TextureCache::new(),
             avatar,

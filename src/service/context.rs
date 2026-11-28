@@ -1,7 +1,7 @@
 use std::ffi::{CStr, CString};
 
 use obs_sys_rs::{
-    obs_data_t, obs_enum_service_types, obs_enum_services, obs_get_service_by_name,
+    bfree, obs_data_t, obs_enum_service_types, obs_enum_services, obs_get_service_by_name,
     obs_service_apply_encoder_settings, obs_service_can_try_to_connect,
     obs_service_connect_info_OBS_SERVICE_CONNECT_INFO_BEARER_TOKEN,
     obs_service_connect_info_OBS_SERVICE_CONNECT_INFO_ENCRYPT_PASSPHRASE,
@@ -167,6 +167,20 @@ impl_ptr_wrapper!(
     obs_service_release
 );
 
+use obs_sys_rs::{
+    obs_service_get_weak_service, obs_weak_service_addref, obs_weak_service_get_service,
+    obs_weak_service_release, obs_weak_service_t,
+};
+impl_weak_ref!(
+    WeakServiceRef,
+    ServiceRef,
+    obs_weak_service_t,
+    obs_service_get_weak_service,
+    obs_weak_service_get_service,
+    obs_weak_service_addref,
+    obs_weak_service_release
+);
+
 /// Collects a reference to each enumerated object into the `Vec<ServiceRef>`
 /// behind `params`.
 unsafe extern "C" fn enum_proc(params: *mut std::ffi::c_void, service: *mut obs_service_t) -> bool {
@@ -191,12 +205,11 @@ impl ServiceRef {
     /// # Errors
     ///
     /// Returns [`Error::NulPointer`] if `obs_service_create` fails and returns null.
-    pub fn new(id: &CStr, name: &CStr, settings: Option<DataObj<'_>>) -> Result<Self> {
-        let settings = match settings {
-            // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
-            Some(data) => unsafe { data.as_ptr_mut() },
-            None => std::ptr::null_mut(),
-        };
+    pub fn new(id: &CStr, name: &CStr, settings: Option<&DataObj<'_>>) -> Result<Self> {
+        let settings = settings.map_or(std::ptr::null_mut(), |data| {
+            // SAFETY: the caller's borrowed `DataObj` outlives the call below.
+            unsafe { data.as_ptr_mut() }
+        });
         // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
         // a `DataObj` that outlives it; libobs takes its own reference.
         let service = unsafe {
@@ -211,12 +224,11 @@ impl ServiceRef {
     /// # Errors
     ///
     /// Returns [`Error::NulPointer`] if `obs_service_create_private` fails and returns null.
-    pub fn new_private(id: &CStr, name: &CStr, settings: Option<DataObj<'_>>) -> Result<Self> {
-        let settings = match settings {
-            // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
-            Some(data) => unsafe { data.as_ptr_mut() },
-            None => std::ptr::null_mut(),
-        };
+    pub fn new_private(id: &CStr, name: &CStr, settings: Option<&DataObj<'_>>) -> Result<Self> {
+        let settings = settings.map_or(std::ptr::null_mut(), |data| {
+            // SAFETY: the caller's borrowed `DataObj` outlives the call below.
+            unsafe { data.as_ptr_mut() }
+        });
         // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
         // a `DataObj` that outlives it; libobs takes its own reference.
         let service = unsafe { obs_service_create_private(id.as_ptr(), name.as_ptr(), settings) };
@@ -394,10 +406,16 @@ impl ServiceRef {
         if ptr.is_null() || count == 0 {
             return Vec::new();
         }
-        // SAFETY: libobs returned `count` initialised resolutions at non-null `ptr`, owned
-        // by the service and only read before this function returns.
-        let slice = unsafe { std::slice::from_raw_parts(ptr, count) };
-        slice.iter().map(|r| Resolution::new(r.cx, r.cy)).collect()
+        // SAFETY: libobs returned `count` initialised resolutions at non-null `ptr`, a
+        // bmalloc'd array the caller owns.
+        let list = unsafe { std::slice::from_raw_parts(ptr, count) }
+            .iter()
+            .map(|r| Resolution::new(r.cx, r.cy))
+            .collect();
+        // SAFETY: the array is ours (see above) and freed exactly once, after the
+        // last read.
+        unsafe { bfree(ptr.cast()) };
+        list
     }
 
     /// Applies any service-specific tweaks to the given encoder settings.

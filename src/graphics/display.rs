@@ -205,6 +205,7 @@ impl DisplayRef {
 ///
 /// Useful as a drop-in callback when the only thing the display should
 /// draw is the program output.
+#[derive(Debug)]
 pub struct RenderMainTexture;
 
 impl DrawCallback for RenderMainTexture {

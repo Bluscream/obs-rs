@@ -159,7 +159,8 @@ pub mod encoder;
 pub mod frontend;
 /// Graphics and rendering primitives (effects, textures, samplers).
 pub mod graphics;
-mod hotkey;
+/// Hotkeys registered by sources and outputs.
+pub mod hotkey;
 /// Bridge between the [`log`] crate and the OBS logging subsystem.
 pub mod log;
 /// Audio and video format definitions, plus borrowed views over OBS

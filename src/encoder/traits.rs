@@ -38,6 +38,10 @@ pub trait Encodable: Sized {
     /// `encoder` is a reference to the freshly-allocated `obs_encoder_t`
     /// the new instance is associated with.
     ///
+    /// Do not keep `encoder` itself in the returned instance: it holds a strong
+    /// reference, so the encoder would keep itself alive and never be destroyed.
+    /// Keep [`encoder.downgrade()`](crate::encoder::WeakEncoderRef) and upgrade it when needed.
+    ///
     /// # Errors
     ///
     /// Return a [`CreateError`] if the encoder cannot be set up; the error is logged and

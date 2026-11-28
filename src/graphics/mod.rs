@@ -175,6 +175,7 @@ impl GraphicsEffect {
 
 /// Errors returned when narrowing a [`GraphicsEffectParam`] to a
 /// strongly-typed wrapper such as [`GraphicsEffectVec2Param`].
+#[derive(Debug)]
 pub enum GraphicsEffectParamConversionError {
     /// The parameter exists but its declared shader type does not match
     /// the wrapper being requested.
@@ -316,6 +317,7 @@ native_enum!(GraphicsSampleFilter, gs_sample_filter {
 ///
 /// Configures wrap modes for each axis and the texture filter. Convert
 /// to a usable sampler with `Into::into`.
+#[derive(Debug)]
 pub struct GraphicsSamplerInfo {
     info: gs_sampler_info,
 }
@@ -522,14 +524,14 @@ macro_rules! vector_impls {
             }
 
             #[inline]
-            pub fn dot(&mut self, input: &$rust_name) -> f32 {
+            pub fn dot(&self, input: &$rust_name) -> f32 {
                 $(
                     self.$component() * input.$component() +
                 )* 0.
             }
 
             #[inline]
-            pub fn len(&mut self) -> f32 {
+            pub fn len(&self) -> f32 {
                 ($( self.$component() * self.$component() + )* 0.).sqrt()
             }
 
@@ -576,9 +578,11 @@ macro_rules! vector_impls {
             }
 
             #[inline]
-            pub fn close(&mut self, input: &$rust_name, epsilon: f32) -> bool {
+            /// Whether every component is within `epsilon` of `input`'s
+            /// (libobs's `vec*_close`).
+            pub fn close(&self, input: &$rust_name, epsilon: f32) -> bool {
                 $(
-                    (self.$component() - input.$component()).abs() > epsilon &&
+                    (self.$component() - input.$component()).abs() <= epsilon &&
                 )* true
             }
 
@@ -816,5 +820,20 @@ impl Drop for MappedTexture<'_> {
         GraphicsGuard::with_enter(|| unsafe {
             gs_texture_unmap(self.tex.as_ptr());
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_means_every_component_within_epsilon() {
+        let a = Vec3::new(1.0, 2.0, 3.0);
+        assert!(a.close(&Vec3::new(1.0, 2.0, 3.0), 1e-6));
+        assert!(a.close(&Vec3::new(1.05, 2.0, 3.0), 0.1));
+        // One component off is enough to be "not close".
+        assert!(!a.close(&Vec3::new(1.0, 2.5, 3.0), 0.1));
+        assert!(!a.close(&Vec3::new(9.0, 9.0, 9.0), 0.1));
     }
 }

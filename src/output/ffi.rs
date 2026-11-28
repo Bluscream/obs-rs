@@ -129,8 +129,11 @@ macro_rules! impl_simple_fn_mut {
                 data: *mut ::std::os::raw::c_void,
                 $($($params_name:$params_ty),*)?
             ) $(-> $ret)? {
-                // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
-                let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+                // SAFETY: `data` is null (create failed; libobs still calls update and
+                // get_properties) or the live `DataWrapper` `create` returned.
+                let Some(wrapper) = (unsafe { data.cast::<DataWrapper<D>>().as_mut() }) else {
+                    return Default::default();
+                };
                 D::$name(&mut wrapper.data $(,$($params_name),*)?)
             }
         }
@@ -144,8 +147,11 @@ macro_rules! impl_simple_fn_ref {
                 data: *mut ::std::os::raw::c_void,
                 $($($params_name:$params_ty),*)?
             ) $(-> $ret)? {
-                // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
-                let wrapper = unsafe { &*data.cast::<DataWrapper<D>>() };
+                // SAFETY: `data` is null (create failed; libobs still calls update and
+                // get_properties) or the live `DataWrapper` `create` returned.
+                let Some(wrapper) = (unsafe { data.cast::<DataWrapper<D>>().as_ref() }) else {
+                    return Default::default();
+                };
                 D::$name(&wrapper.data $(,$($params_name),*)?)
             }
         }
@@ -162,16 +168,22 @@ impl_simple_fn_mut! {
 }
 
 pub unsafe extern "C" fn raw_video<D: RawVideoOutput>(data: *mut c_void, frame: *mut video_data) {
-    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
-    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: `data` is null (create failed; libobs still calls update and
+    // get_properties) or the live `DataWrapper` `create` returned.
+    let Some(wrapper) = (unsafe { data.cast::<DataWrapper<D>>().as_mut() }) else {
+        return Default::default();
+    };
     // SAFETY: libobs passes the raw frame it is delivering, valid for the call.
     let mut ctx = unsafe { crate::media::video::VideoDataOutputContext::from_raw(frame) };
     D::raw_video(&mut wrapper.data, &mut ctx);
 }
 
 pub unsafe extern "C" fn raw_audio<D: RawAudioOutput>(data: *mut c_void, frame: *mut audio_data) {
-    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
-    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: `data` is null (create failed; libobs still calls update and
+    // get_properties) or the live `DataWrapper` `create` returned.
+    let Some(wrapper) = (unsafe { data.cast::<DataWrapper<D>>().as_mut() }) else {
+        return Default::default();
+    };
     // SAFETY: libobs passes the raw audio it is delivering, valid for the call.
     let mut ctx = unsafe { crate::media::audio::AudioDataOutputContext::from_raw(frame) };
     D::raw_audio(&mut wrapper.data, &mut ctx);
@@ -182,8 +194,11 @@ pub unsafe extern "C" fn raw_audio2<D: RawAudio2Output>(
     idx: size_t,
     frame: *mut audio_data,
 ) {
-    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
-    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: `data` is null (create failed; libobs still calls update and
+    // get_properties) or the live `DataWrapper` `create` returned.
+    let Some(wrapper) = (unsafe { data.cast::<DataWrapper<D>>().as_mut() }) else {
+        return Default::default();
+    };
     // SAFETY: libobs passes the raw audio it is delivering, valid for the call.
     let mut ctx = unsafe { crate::media::audio::AudioDataOutputContext::from_raw(frame) };
     D::raw_audio2(&mut wrapper.data, idx, &mut ctx);
@@ -193,8 +208,11 @@ pub unsafe extern "C" fn encoded_packet<D: EncodedPacketOutput>(
     data: *mut c_void,
     packet: *mut encoder_packet,
 ) {
-    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
-    let wrapper = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: `data` is null (create failed; libobs still calls update and
+    // get_properties) or the live `DataWrapper` `create` returned.
+    let Some(wrapper) = (unsafe { data.cast::<DataWrapper<D>>().as_mut() }) else {
+        return Default::default();
+    };
     // SAFETY: libobs passes a non-null packet that is valid for the call; the
     // view borrows it no longer than that.
     let view = unsafe { crate::encoder::context::EncodedPacketView::from_raw(&*packet) };
@@ -202,8 +220,11 @@ pub unsafe extern "C" fn encoded_packet<D: EncodedPacketOutput>(
 }
 
 pub unsafe extern "C" fn update<D: UpdateOutput>(data: *mut c_void, settings: *mut obs_data_t) {
-    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
-    let data: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: `data` is null (create failed; libobs still calls update and
+    // get_properties) or the live `DataWrapper` `create` returned.
+    let Some(data) = (unsafe { data.cast::<DataWrapper<D>>().as_mut() }) else {
+        return Default::default();
+    };
     // SAFETY: libobs passes null or the instance's live settings and keeps its
     // reference; ours is `forget`-ed below instead of released.
     let Some(mut settings) = (unsafe { DataObj::from_raw_unchecked(settings) }) else {
@@ -228,8 +249,11 @@ pub unsafe extern "C" fn get_defaults<D: GetDefaultsOutput>(settings: *mut obs_d
 pub unsafe extern "C" fn get_properties<D: GetPropertiesOutput>(
     data: *mut ::std::os::raw::c_void,
 ) -> *mut obs_properties {
-    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
-    let wrapper: &DataWrapper<D> = unsafe { &*data.cast::<DataWrapper<D>>() };
+    // SAFETY: `data` is null (create failed; libobs still calls update and
+    // get_properties) or the live `DataWrapper` `create` returned.
+    let Some(wrapper) = (unsafe { data.cast::<DataWrapper<D>>().as_ref() }) else {
+        return Default::default();
+    };
     let properties = D::get_properties(&wrapper.data);
     properties.into_raw()
 }
@@ -247,8 +271,11 @@ pub unsafe extern "C" fn hotkey_callback<D>(
     hotkey: *mut obs_hotkey_t,
     pressed: bool,
 ) {
-    // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
-    let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
+    // SAFETY: `data` is null (create failed; libobs still calls update and
+    // get_properties) or the live `DataWrapper` `create` returned.
+    let Some(wrapper) = (unsafe { data.cast::<DataWrapper<D>>().as_mut() }) else {
+        return Default::default();
+    };
 
     let data = &mut wrapper.data;
     let hotkey_callbacks = &mut wrapper.hotkey_callbacks;

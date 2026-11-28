@@ -9,8 +9,10 @@
 //! [`SourceRef::as_async_audio`] inside [`Sourceable::create`]; both check
 //! the source's `output_flags` at runtime and return `None` if the source
 //! wasn't registered with the matching `enable_async_*` builder method.
-//! Both handles are `Send + Sync` and refcount the underlying source, so
-//! they can be cloned and moved into worker threads.
+//! Both handles are `Send + Sync` and hold a *weak* reference to the
+//! source, so they can be cloned and moved into worker threads without
+//! keeping the source alive: once OBS destroys the source, pushes return
+//! an error and the worker should stop.
 //!
 //! [`Sourceable::create`]: super::Sourceable::create
 
@@ -20,8 +22,7 @@ use obs_sys_rs::{
     audio_format_AUDIO_FORMAT_32BIT_PLANAR, audio_format_AUDIO_FORMAT_FLOAT,
     audio_format_AUDIO_FORMAT_FLOAT_PLANAR, audio_format_AUDIO_FORMAT_U8BIT,
     audio_format_AUDIO_FORMAT_U8BIT_PLANAR, obs_source_audio, obs_source_frame,
-    obs_source_get_output_flags, obs_source_get_ref, obs_source_output_audio,
-    obs_source_output_video, obs_source_release, obs_source_t, speaker_layout,
+    obs_source_get_output_flags, obs_source_output_audio, obs_source_output_video, speaker_layout,
     speaker_layout_SPEAKERS_2POINT1, speaker_layout_SPEAKERS_4POINT0,
     speaker_layout_SPEAKERS_4POINT1, speaker_layout_SPEAKERS_5POINT1,
     speaker_layout_SPEAKERS_7POINT1, speaker_layout_SPEAKERS_MONO, speaker_layout_SPEAKERS_STEREO,
@@ -33,7 +34,7 @@ use crate::native_enum;
 use crate::wrapper::PtrWrapper;
 use crate::{Error, Result};
 
-use super::SourceRef;
+use super::{SourceRef, WeakSourceRef};
 
 native_enum!(AudioFormat, audio_format {
     U8Bit => AUDIO_FORMAT_U8BIT,
@@ -61,7 +62,7 @@ native_enum!(Speakers, speaker_layout {
 ///
 /// For multi-plane formats (e.g. NV12, I420), each plane describes a separate
 /// image-component buffer (Y, UV, or Y/U/V respectively).
-#[derive(Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct Plane<'a> {
     pub data: &'a [u8],
     pub linesize: u32,
@@ -72,6 +73,7 @@ pub struct Plane<'a> {
 /// Construct with [`SourceVideoFrame::new`] and add planes with
 /// [`SourceVideoFrame::with_plane`]. OBS copies the buffers internally, so the
 /// borrow only needs to outlive the [`AsyncVideoSource::output_video`] call.
+#[derive(Debug)]
 pub struct SourceVideoFrame<'a> {
     /// Pixel format. Must match the layout of `planes`.
     pub format: VideoFormat,
@@ -130,6 +132,7 @@ impl<'a> SourceVideoFrame<'a> {
 /// `planes[0..channel_count]`. Each plane must contain exactly
 /// `frames * bytes_per_sample` bytes (per channel for planar; total for
 /// interleaved). OBS copies internally.
+#[derive(Debug)]
 pub struct SourceAudio<'a> {
     pub format: AudioFormat,
     pub speakers: Speakers,
@@ -250,29 +253,19 @@ fn check_audio_planes(audio: &SourceAudio<'_>) -> Result<()> {
     Ok(())
 }
 
+/// The error a push returns once OBS has destroyed the source.
+const SOURCE_GONE: Error = Error::NulPointer("async source was destroyed");
+
 /// A `Send + Sync` handle to a source registered with `OBS_SOURCE_ASYNC_VIDEO`.
 ///
 /// Obtain via [`SourceRef::as_async_video`]. The only operation is
 /// [`AsyncVideoSource::output_video`], which OBS documents as thread-safe.
-/// Refcounted; `Clone` is cheap and safe.
+/// Holds a weak reference: cloning is cheap and the handle never keeps the
+/// source alive.
+#[derive(Clone)]
 pub struct AsyncVideoSource {
-    inner: *mut obs_source_t,
+    weak: WeakSourceRef,
 }
-
-// SAFETY: `obs_source_output_video` is thread-safe (it takes the source's
-// `async_mutex` internally; see libobs/obs-source.c). `obs_source_get_ref`
-// and `obs_source_release` use atomic refcounts.
-unsafe impl Send for AsyncVideoSource {}
-// SAFETY: as for `Send`; the only `&self` operation is the thread-safe push.
-unsafe impl Sync for AsyncVideoSource {}
-
-impl_ptr_wrapper!(
-    @ptr: inner,
-    AsyncVideoSource,
-    obs_source_t,
-    obs_source_get_ref,
-    obs_source_release
-);
 
 impl AsyncVideoSource {
     /// Push a frame to the source's async video queue. OBS copies the buffer
@@ -282,7 +275,8 @@ impl AsyncVideoSource {
     ///
     /// Returns [`Error::BufferTooSmall`] if a plane is shorter than
     /// `linesize` times the number of lines OBS copies from it for
-    /// `format`/`height`; nothing is pushed then.
+    /// `format`/`height`, or [`Error::NulPointer`] once OBS has destroyed the
+    /// source; nothing is pushed then.
     pub fn output_video(&self, frame: &SourceVideoFrame<'_>) -> Result<()> {
         check_video_planes(frame)?;
         // SAFETY: the struct is plain C data for which all-zero is a valid value
@@ -298,10 +292,10 @@ impl AsyncVideoSource {
         raw.format = frame.format.as_raw();
         raw.flip = frame.flip;
         raw.full_range = frame.full_range;
-        // SAFETY: `self.inner` is the live source this handle holds a reference to;
-        // `raw` outlives the call and its planes hold the bytes libobs copies
-        // (checked above).
-        unsafe { obs_source_output_video(self.inner, &raw const raw) };
+        let source = self.weak.upgrade().ok_or(SOURCE_GONE)?;
+        // SAFETY: `source` is a strong reference held for the call; `raw` outlives
+        // it and its planes hold the bytes libobs copies (checked above).
+        unsafe { obs_source_output_video(source.as_ptr_mut(), &raw const raw) };
         Ok(())
     }
 }
@@ -309,25 +303,12 @@ impl AsyncVideoSource {
 /// A `Send + Sync` handle to a source registered with `OBS_SOURCE_AUDIO`.
 ///
 /// Obtain via [`SourceRef::as_async_audio`]. The only operation is
-/// [`AsyncAudioSource::output_audio`]; thread-safety guarantees match
+/// [`AsyncAudioSource::output_audio`]; thread-safety and lifetime match
 /// [`AsyncVideoSource`].
+#[derive(Clone)]
 pub struct AsyncAudioSource {
-    inner: *mut obs_source_t,
+    weak: WeakSourceRef,
 }
-
-// SAFETY: `obs_source_output_audio` locks the source's audio buffers itself,
-// and the refcount functions are atomic (see `AsyncVideoSource`).
-unsafe impl Send for AsyncAudioSource {}
-// SAFETY: as for `Send`; the only `&self` operation is the thread-safe push.
-unsafe impl Sync for AsyncAudioSource {}
-
-impl_ptr_wrapper!(
-    @ptr: inner,
-    AsyncAudioSource,
-    obs_source_t,
-    obs_source_get_ref,
-    obs_source_release
-);
 
 impl AsyncAudioSource {
     /// Push an audio buffer to the source's audio queue. OBS copies internally.
@@ -336,7 +317,8 @@ impl AsyncAudioSource {
     ///
     /// Returns [`Error::BufferTooSmall`] if a plane OBS reads is shorter than
     /// `frames` samples of `format` (times the channel count when
-    /// interleaved); nothing is pushed then.
+    /// interleaved), or [`Error::NulPointer`] once OBS has destroyed the
+    /// source; nothing is pushed then.
     pub fn output_audio(&self, audio: &SourceAudio<'_>) -> Result<()> {
         check_audio_planes(audio)?;
         // SAFETY: the struct is plain C data for which all-zero is a valid value
@@ -350,10 +332,10 @@ impl AsyncAudioSource {
         raw.format = audio.format.as_raw();
         raw.samples_per_sec = audio.samples_per_sec;
         raw.timestamp = audio.timestamp_ns;
-        // SAFETY: `self.inner` is the live source this handle holds a reference to;
-        // `raw` outlives the call and its planes hold the bytes libobs reads
-        // (checked above).
-        unsafe { obs_source_output_audio(self.inner, &raw const raw) };
+        let source = self.weak.upgrade().ok_or(SOURCE_GONE)?;
+        // SAFETY: `source` is a strong reference held for the call; `raw` outlives
+        // it and its planes hold the bytes libobs reads (checked above).
+        unsafe { obs_source_output_audio(source.as_ptr_mut(), &raw const raw) };
         Ok(())
     }
 }
@@ -372,8 +354,9 @@ impl SourceRef {
         if (flags & OBS_SOURCE_ASYNC_VIDEO) != OBS_SOURCE_ASYNC_VIDEO {
             return None;
         }
-        // SAFETY: SourceRef holds a valid (refcounted) source pointer.
-        unsafe { AsyncVideoSource::from_raw(self.as_ptr_mut()) }
+        Some(AsyncVideoSource {
+            weak: self.downgrade(),
+        })
     }
 
     /// Returns a thread-safe push handle if this source was registered with
@@ -385,8 +368,9 @@ impl SourceRef {
         if (flags & OBS_SOURCE_AUDIO) != OBS_SOURCE_AUDIO {
             return None;
         }
-        // SAFETY: `self.inner` is the live object this wrapper holds a reference to.
-        unsafe { AsyncAudioSource::from_raw(self.as_ptr_mut()) }
+        Some(AsyncAudioSource {
+            weak: self.downgrade(),
+        })
     }
 }
 

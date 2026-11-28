@@ -123,7 +123,9 @@ impl Properties {
     /// otherwise the list is restricted to the items added via
     /// [`ListProp::push`] / [`ListProp::insert`].
     ///
-    /// Returns `None` if the tree already has a property called `name`.
+    /// Returns `None` if the tree already has a property called `name`, or
+    /// if `editable` is set for a non-string list (libobs only allows
+    /// editable `CString` lists).
     pub fn add_list<T: ListType>(
         &mut self,
         name: &CStr,
@@ -310,6 +312,7 @@ impl ListType for f64 {
     }
 }
 
+#[derive(Debug)]
 enum NumberType {
     Integer,
     Float,
@@ -327,6 +330,7 @@ enum NumberType {
 ///
 /// When added to a [`Properties`], integer variants panic if `min`,
 /// `max`, or `step` does not fit in a [`c_int`].
+#[derive(Debug)]
 pub struct NumberProp<T> {
     min: T,
     max: T,
@@ -492,6 +496,7 @@ impl<T: ToPrimitive> ObsProp for NumberProp<T> {
 }
 
 /// A boolean checkbox property.
+#[derive(Debug)]
 pub struct BoolProp;
 
 impl ObsProp for BoolProp {
@@ -505,6 +510,7 @@ impl ObsProp for BoolProp {
 }
 
 /// A text-input property — single-line, password-masked, or multiline.
+#[derive(Debug)]
 pub struct TextProp {
     typ: TextType,
 }
@@ -528,6 +534,7 @@ impl ObsProp for TextProp {
 }
 
 /// A color-picker property.
+#[derive(Debug)]
 pub struct ColorProp;
 
 impl ObsProp for ColorProp {
@@ -549,6 +556,7 @@ impl ObsProp for ColorProp {
 /// * `style` — style name (string).
 /// * `size` — size in points (integer).
 /// * `flags` — bitmask of `OBS_FONT_*` flags (integer).
+#[derive(Debug)]
 pub struct FontProp;
 
 impl ObsProp for FontProp {
@@ -570,6 +578,7 @@ impl ObsProp for FontProp {
 /// ```text
 /// "Example types 1 and 2 (*.ex1 *.ex2);;Example type 3 (*.ex3)"
 /// ```
+#[derive(Debug)]
 pub struct PathProp {
     typ: PathType,
     filter: Option<CString>,
@@ -622,6 +631,7 @@ impl ObsProp for PathProp {
 
 /// An editable list property (a user-managed list of strings, files, or
 /// URLs).
+#[derive(Debug)]
 pub struct EditableListProp {
     typ: EditableListType,
     filter: Option<CString>,
