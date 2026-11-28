@@ -92,6 +92,8 @@ pub(crate) use crate::string::take_bfree_string;
 use crate::wrapper::PtrWrapper;
 
 mod callbacks;
+/// Safe access to OBS Studio's profile config (`basic.ini`).
+pub mod config;
 mod event;
 mod lists;
 mod outputs;
