@@ -32,6 +32,8 @@ struct Stats {
     packets: u64,
     bytes: u64,
     log_every: u64,
+    /// Whether data capture is running; libobs may call `stop` more than once.
+    capturing: bool,
 }
 
 impl Stats {
@@ -43,8 +45,9 @@ impl Stats {
     }
 }
 
-/// Begins/ends data capture on the output behind `weak`.
-fn begin_capture(weak: &WeakOutputRef) -> bool {
+/// Begins/ends data capture on the output behind `weak`. Only encoded
+/// outputs have encoders to initialise.
+fn begin_capture(weak: &WeakOutputRef, encoded: bool) -> bool {
     let Some(mut output) = weak.upgrade() else {
         return false;
     };
@@ -52,13 +55,16 @@ fn begin_capture(weak: &WeakOutputRef) -> bool {
         log::warn!("{LOG_PREFIX} output cannot begin data capture");
         return false;
     }
-    if !output.init_encoders(0) {
+    if encoded && !output.init_encoders(0) {
         log::warn!("{LOG_PREFIX} output encoders failed to initialise");
     }
     output.start_capture(0)
 }
 
-fn end_capture(weak: &WeakOutputRef, stats: &Stats) {
+fn end_capture(weak: &WeakOutputRef, stats: &mut Stats) {
+    if !std::mem::take(&mut stats.capturing) {
+        return;
+    }
     if let Some(mut output) = weak.upgrade() {
         output.stop_capture();
     }
@@ -76,6 +82,10 @@ pub struct RawOutput {
     /// Weak: a strong `OutputRef` here would keep the output alive forever.
     output: WeakOutputRef,
     stats: Stats,
+}
+
+impl RawOutput {
+    const ENCODED: bool = false;
 }
 
 impl Outputable for RawOutput {
@@ -110,11 +120,12 @@ impl Outputable for RawOutput {
     }
 
     fn start(&mut self) -> bool {
-        begin_capture(&self.output)
+        self.stats.capturing = begin_capture(&self.output, Self::ENCODED);
+        self.stats.capturing
     }
 
     fn stop(&mut self, _ts: u64) {
-        end_capture(&self.output, &self.stats);
+        end_capture(&self.output, &mut self.stats);
     }
 }
 
@@ -203,6 +214,10 @@ pub struct EncodedOutput {
     stats: Stats,
 }
 
+impl EncodedOutput {
+    const ENCODED: bool = true;
+}
+
 impl Outputable for EncodedOutput {
     fn get_id() -> &'static CStr {
         ENCODED_ID
@@ -222,11 +237,12 @@ impl Outputable for EncodedOutput {
     }
 
     fn start(&mut self) -> bool {
-        begin_capture(&self.output)
+        self.stats.capturing = begin_capture(&self.output, Self::ENCODED);
+        self.stats.capturing
     }
 
     fn stop(&mut self, _ts: u64) {
-        end_capture(&self.output, &self.stats);
+        end_capture(&self.output, &mut self.stats);
     }
 }
 
@@ -314,9 +330,8 @@ pub fn toggle_raw(slot: &mut Option<OutputRef>) -> String {
     };
     match OutputRef::new(RAW_ID, c"kitchen sink raw probe", None) {
         Ok(mut output) => {
+            // Raw outputs take the media directly (encoded outputs take encoders).
             output.set_video_and_audio(video, audio);
-            output.set_delay(0, 0);
-            output.set_reconnect_settings(0, 0);
             let started = output.start();
             let text = format!(
                 "Raw output start: {started} (active {}, flags {:#x}).",
@@ -353,11 +368,9 @@ pub fn toggle_encoded(slot: &mut Option<(OutputRef, EncoderRef)>) -> String {
     let mut encoder = encoder;
     encoder.set_audio(&audio);
     output.set_audio_encoder(&encoder, 0);
-    if let Some(main) = VideoRef::main()
-        && let Some(main_audio) = AudioRef::main()
-    {
-        output.set_media(main, main_audio);
-    }
+    // Delay and reconnect settings only apply to encoded outputs.
+    output.set_delay(0, 0);
+    output.set_reconnect_settings(0, 0);
     let started = output.start();
     let text = format!(
         "Encoded output start: {started}; encoder {:?} codec {:?} rate {}; track 0 {:?}, \

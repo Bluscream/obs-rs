@@ -221,7 +221,9 @@ impl GetPropertiesSource for KitchenSinkSource {
                 c"Playlist",
                 EditableListProp::new(EditableListType::FilesAndUrls),
             );
-        if let Some(mut list) = props.add_list::<CString>(c"mode", c"Mode (string list)", false) {
+        if let Some(mut list) =
+            props.add_list::<CString>(c"mode", c"Mode (editable string list)", true)
+        {
             list.push(c"First", c"first".to_owned());
             list.push(c"Third", c"third".to_owned());
             // Out of range on purpose: the SDK clamps the index and appends.
@@ -231,7 +233,7 @@ impl GetPropertiesSource for KitchenSinkSource {
             list.remove(4);
             list.disable(3, true);
         }
-        if let Some(mut list) = props.add_list::<i64>(c"rate", c"Rate (int list)", true) {
+        if let Some(mut list) = props.add_list::<i64>(c"rate", c"Rate (int list)", false) {
             list.push(c"30", 30);
             list.push(c"60", 60);
         }

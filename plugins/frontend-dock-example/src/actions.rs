@@ -123,9 +123,19 @@ fn save_replay() -> String {
 }
 
 fn toggle_pause() -> String {
-    let pause = !frontend::recording_paused();
-    frontend::recording_pause(pause);
-    format!("Recording pause({pause}) requested.")
+    // OBS ignores pause requests it cannot honour (no recording, or a setup
+    // whose output cannot pause), so say why instead of failing silently.
+    match frontend::recording_output() {
+        Some(output) if frontend::recording_active() && !output.can_pause() => {
+            "This recording cannot be paused (encoder/format).".to_owned()
+        }
+        Some(_) if frontend::recording_active() => {
+            let pause = !frontend::recording_paused();
+            frontend::recording_pause(pause);
+            format!("Recording pause({pause}) requested.")
+        }
+        _ => "Not recording.".to_owned(),
+    }
 }
 
 fn add_chapter() -> String {
