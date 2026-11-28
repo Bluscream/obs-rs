@@ -35,13 +35,18 @@ The `obs-sys-rs/obs-v33` submodule must be checked out. `PLUGIN` selects the pac
 (`OBS_LIBRARY_MAJOR_VER=33`, `QT_VERSION=6.11.1`) and always runs bindgen
 (`DONT_USE_GENERATED_BINDINGS=true`).
 
-The result is `target/windows-dist/<module>/`, laid out for OBS's per-machine plugin directory:
+The result is `target/windows-dist/<module>/`, in the flat layout OBS 33 expects in its
+per-machine plugin directory:
 
 ```
-%ProgramData%\obs-studio\plugins\<module>\bin\64bit\<module>.dll
+%ProgramData%\obs-studio\plugins\<module>\<module>.dll
+%ProgramData%\obs-studio\plugins\<module>\data\…        (only if the plugin has data files)
 ```
 
-`<module>` must equal the DLL's base name (`frontend_dock_example`). Any Qt DLL the plugin
-imports that OBS does not ship is copied next to it; OBS adds the plugin's `bin\64bit` to the DLL
-search path while loading it. The dock example only imports `Qt6Core`, `Qt6Gui` and
+`<module>` must equal the DLL's base name (`frontend_dock_example`). The older
+`<module>\bin\64bit\<module>.dll` layout still loads in OBS 33 but its Plug-in Manager marks
+it "Legacy", and OBS 34 will stop loading it
+([OBS knowledge base](https://obsproject.com/kb/legacy-plugin-developer-info)); remove an old
+`bin\` folder when upgrading. Any Qt DLL the plugin imports that OBS does not ship is copied
+next to the plugin DLL, where Windows looks for it first. The dock example only imports `Qt6Core`, `Qt6Gui` and
 `Qt6Widgets`, which OBS provides.

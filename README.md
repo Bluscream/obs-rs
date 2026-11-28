@@ -229,10 +229,13 @@ where `<module>` is the library's base name (`[lib] name`, without the `lib` pre
 | ------------------ | ----------------------------------------------------------------------------------- |
 | Linux              | `~/.config/obs-studio/plugins/<module>/bin/64bit/lib<module>.so`                    |
 | Linux (Flatpak)    | `~/.var/app/com.obsproject.Studio/config/obs-studio/plugins/<module>/bin/64bit/lib<module>.so` |
-| Windows            | `%ProgramData%\obs-studio\plugins\<module>\bin\64bit\<module>.dll`                    |
+| Windows            | `%ProgramData%\obs-studio\plugins\<module>\<module>.dll` (flat; OBS 33+)              |
 | macOS              | `~/Library/Application Support/obs-studio/plugins/<module>.plugin` (bundle)         |
 
-Only the Windows layout has been tested with this fork so far (OBS 32.1.2 and 33.0.3);
+On Windows, OBS 33 marks the older `<module>\bin\64bit\` layout "Legacy" and OBS 34 will stop
+loading it ([OBS knowledge base](https://obsproject.com/kb/legacy-plugin-developer-info)). OBS
+has not yet published the new Linux layout, so the Linux rows still use `bin/64bit`.
+Only the Windows layout has been tested with this fork so far (OBS 32.1.2, 33.0.0 and 33.0.3);
 check the OBS log (`Loaded Modules:`) to confirm a plugin was picked up.
 The Flatpak build of OBS only loads plugins built against libraries compatible with its
 runtime (notably its Qt 6), so build inside a matching environment.

@@ -11,8 +11,8 @@
 #
 # Extra arguments are passed to cargo (e.g. `--no-default-features --features obs-32`).
 #
-# Output: target/windows-dist/<module>/bin/64bit/<module>.dll plus any Qt DLL it imports that
-# OBS does not ship. Copy <module>/ into %ProgramData%\obs-studio\plugins\.
+# Output: target/windows-dist/<module>/<module>.dll plus any Qt DLL it imports that OBS does not
+# ship, in OBS 33's flat plugin layout. Copy <module>/ into %ProgramData%\obs-studio\plugins\.
 set -euo pipefail
 
 : "${OBS_DLL_DIR:?OBS_DLL_DIR must point at a directory with obs.dll and obs-frontend-api.dll}"
@@ -55,8 +55,8 @@ export RUSTFLAGS="${RUSTFLAGS:-} -L native=$PWD/$implib_dir"
 cargo xwin build --release --target "$TARGET" -p "$PLUGIN" "$@"
 
 module=${PLUGIN//-/_}
-dist="target/windows-dist/$module/bin/64bit"
-rm -rf "target/windows-dist/$module"
+dist="target/windows-dist/$module"
+rm -rf "$dist"
 mkdir -p "$dist"
 cp "target/$TARGET/release/$module.dll" "$dist/"
 for dep in $(llvm-readobj --coff-imports "$dist/$module.dll" | sed -n 's/^ *Name: \(Qt6.*\.dll\)$/\1/p'); do

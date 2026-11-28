@@ -48,7 +48,8 @@ and restart OBS. The Linux install has not been tested yet; check the OBS log's
 `Loaded Modules:` list.
 
 For Windows, cross-compile from Linux with [`cross/windows`](../../cross/windows/README.md) and
-copy `target/windows-dist/frontend_dock_example` into `%ProgramData%\obs-studio\plugins\`.
+copy `target/windows-dist/frontend_dock_example` into `%ProgramData%\obs-studio\plugins\`
+(OBS 33's flat layout: `plugins\frontend_dock_example\frontend_dock_example.dll`).
 Tested on Windows with OBS 33.0.3 (Qt 6.11.1): every button clicked, no crashes. Open the dock
 from the **Docks** menu.
 
