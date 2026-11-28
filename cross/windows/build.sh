@@ -8,6 +8,9 @@
 #   QT_ROOT      aqtinstall output directory (cached between runs), default /cache/qt.
 #   XWIN_CACHE_DIR  cargo-xwin's MSVC CRT / Windows SDK cache, default /cache/xwin.
 #   PLUGIN       workspace package to build, default frontend-dock-example.
+#   XWIN_CMD     cargo-xwin subcommand, default build; e.g. `clippy` lints for the Windows
+#                target (extra arguments go to it, such as `--all-targets -- -D warnings`)
+#                and skips packaging.
 #
 # Extra arguments are passed to cargo (e.g. `--no-default-features --features obs-32`).
 #
@@ -52,6 +55,10 @@ export PATH="$shim_dir:$PATH"
 # the committed Linux bindings (Windows has 32-bit `long` and differently-typed enums).
 export OBS_LIBRARY_MAJOR_VER=${OBS_LIBRARY_MAJOR_VER:-33} DONT_USE_GENERATED_BINDINGS=true
 export RUSTFLAGS="${RUSTFLAGS:-} -L native=$PWD/$implib_dir"
+XWIN_CMD=${XWIN_CMD:-build}
+if [[ $XWIN_CMD != build ]]; then
+  exec cargo xwin "$XWIN_CMD" --release --target "$TARGET" -p "$PLUGIN" "$@"
+fi
 cargo xwin build --release --target "$TARGET" -p "$PLUGIN" "$@"
 
 module=${PLUGIN//-/_}
