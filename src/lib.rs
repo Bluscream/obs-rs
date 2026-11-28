@@ -179,6 +179,8 @@ pub mod properties;
 pub mod result;
 /// Bindings for authoring custom OBS services.
 pub mod service;
+/// libobs signals: global and per-source handlers.
+pub mod signal;
 /// Bindings for authoring custom OBS sources.
 pub mod source;
 /// String helpers for interop with OBS C strings.
