@@ -265,6 +265,8 @@ pub fn preview_enabled() -> bool {
 }
 
 /// Enables or disables the preview pane.
+///
+/// Disabling has no effect in studio mode.
 pub fn set_preview_enabled(enable: bool) {
     // SAFETY: plain value argument; see the no-argument calls above.
     unsafe { obs_frontend_set_preview_enabled(enable) }

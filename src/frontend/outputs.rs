@@ -94,7 +94,9 @@ pub fn recording_active() -> bool {
 
 /// Pauses or resumes the active recording.
 ///
-/// Has no effect if the active output does not support pausing.
+/// Has no effect if OBS Studio considers the recording not pausable (it
+/// hides its pause button, e.g. when the recording shares the stream
+/// encoder); check [`recording_paused`] afterwards.
 pub fn recording_pause(pause: bool) {
     // SAFETY: plain value argument; see the no-argument calls above.
     unsafe { obs_frontend_recording_pause(pause) }
@@ -195,7 +197,8 @@ pub fn replay_buffer_active() -> bool {
     unsafe { obs_frontend_replay_buffer_active() }
 }
 
-/// Replay buffer output, if active.
+/// Replay buffer output, or `None` if the replay buffer is disabled in OBS
+/// Studio's output settings. It exists while stopped, too.
 #[must_use]
 pub fn replay_buffer_output() -> Option<crate::output::OutputRef> {
     // SAFETY: no pointer arguments; the frontend API returns a default (null, 0,
