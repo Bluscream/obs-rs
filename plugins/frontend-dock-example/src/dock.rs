@@ -12,17 +12,19 @@
 use std::cell::RefCell;
 
 use obs_rs::frontend::{self, OwnedQtPtr};
-use qtrs::{AsWidget, FoundWidget, Label, PushButton, VBoxLayout, Widget, WidgetKind};
+use qtrs::{AsWidget, FoundWidget, GridLayout, Label, PushButton, Widget, WidgetKind};
 
 use crate::{DOCK_ID, LOG_PREFIX};
 
 const DOCK_TITLE: &str = "Rust Kitchen Sink";
 const STATUS_LABEL: &str = "status";
+/// Button columns; one column made the dock taller than a 1440p screen.
+const COLUMNS: usize = 2;
 
 /// The Rust halves of the dock's widgets. Field order is drop order: the
 /// layout (and the buttons with their closures) goes before the root.
 struct DockUi {
-    _layout: VBoxLayout,
+    _layout: GridLayout,
     root: Widget,
 }
 
@@ -53,17 +55,20 @@ pub fn describe_stream_target() -> String {
 
 fn build() -> DockUi {
     let mut root = Widget::new().build();
-    let mut layout = VBoxLayout::with_parent(&root);
+    let mut layout = GridLayout::with_parent(&root);
 
     let label = Label::new("Waiting for OBS to finish loading.").build();
     label.set_object_name(STATUS_LABEL);
-    layout.add(label);
+    // The status label spans both columns above the buttons.
+    layout.add(label, 0, 0, 1, 2);
 
-    for &(text, action) in crate::actions::ACTIONS {
+    for (i, &(text, action)) in crate::actions::ACTIONS.iter().enumerate() {
         let button = PushButton::new(text)
             .on_clicked(move || set_status(&action()))
             .build();
-        layout.add(button);
+        let row = i32::try_from(1 + i / COLUMNS).unwrap_or(i32::MAX);
+        let col = i32::try_from(i % COLUMNS).unwrap_or(0);
+        layout.add(button, row, col, 1, 1);
     }
 
     // OBS reparents the root into its QDockWidget and owns it from here on.
