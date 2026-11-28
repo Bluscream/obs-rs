@@ -1,7 +1,7 @@
 use std::ffi::{CStr, CString};
 
 use obs_sys_rs::{
-    obs_data_t, obs_enum_service_types, obs_enum_services, obs_get_service_by_name,
+    bfree, obs_data_t, obs_enum_service_types, obs_enum_services, obs_get_service_by_name,
     obs_service_apply_encoder_settings, obs_service_can_try_to_connect,
     obs_service_connect_info_OBS_SERVICE_CONNECT_INFO_BEARER_TOKEN,
     obs_service_connect_info_OBS_SERVICE_CONNECT_INFO_ENCRYPT_PASSPHRASE,
@@ -406,10 +406,16 @@ impl ServiceRef {
         if ptr.is_null() || count == 0 {
             return Vec::new();
         }
-        // SAFETY: libobs returned `count` initialised resolutions at non-null `ptr`, owned
-        // by the service and only read before this function returns.
-        let slice = unsafe { std::slice::from_raw_parts(ptr, count) };
-        slice.iter().map(|r| Resolution::new(r.cx, r.cy)).collect()
+        // SAFETY: libobs returned `count` initialised resolutions at non-null `ptr`, a
+        // bmalloc'd array the caller owns.
+        let list = unsafe { std::slice::from_raw_parts(ptr, count) }
+            .iter()
+            .map(|r| Resolution::new(r.cx, r.cy))
+            .collect();
+        // SAFETY: the array is ours (see above) and freed exactly once, after the
+        // last read.
+        unsafe { bfree(ptr.cast()) };
+        list
     }
 
     /// Applies any service-specific tweaks to the given encoder settings.

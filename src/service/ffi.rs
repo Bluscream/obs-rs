@@ -4,7 +4,7 @@ use std::os::raw::{c_char, c_int};
 use std::ptr;
 
 use obs_sys_rs::{
-    obs_data_t, obs_output_t, obs_properties_t, obs_service_resolution, obs_service_t,
+    bmalloc, obs_data_t, obs_output_t, obs_properties_t, obs_service_resolution, obs_service_t,
 };
 
 use super::context::{ConnectInfo, CreatableServiceContext};
@@ -23,7 +23,7 @@ use crate::wrapper::PtrWrapper;
 
 /// Per-instance state attached to each service handle. Holds the user's
 /// service data plus scratch buffers for callbacks that have to hand
-/// libobs a stable pointer (codec lists, resolutions).
+/// libobs a stable pointer (codec lists).
 ///
 /// `create` boxes it and returns `Box::into_raw`, `destroy` frees it, and
 /// libobs passes that pointer to every callback in between. String
@@ -36,7 +36,6 @@ pub(crate) struct ServiceWrapper<D> {
     pub(crate) video_codec_ptrs: Vec<*const c_char>,
     pub(crate) audio_codec_strings: Vec<CString>,
     pub(crate) audio_codec_ptrs: Vec<*const c_char>,
-    pub(crate) resolutions: Vec<obs_service_resolution>,
 }
 
 impl<D> ServiceWrapper<D> {
@@ -47,7 +46,6 @@ impl<D> ServiceWrapper<D> {
             video_codec_ptrs: Vec::new(),
             audio_codec_strings: Vec::new(),
             audio_codec_ptrs: Vec::new(),
-            resolutions: Vec::new(),
         }
     }
 }
@@ -256,19 +254,27 @@ pub unsafe extern "C" fn get_supported_resolutions<D: GetSupportedResolutionsSer
 ) {
     // SAFETY: `data` is null (create failed; libobs still calls in) or the live
     // `ServiceWrapper` `create` returned (see `ServiceWrapper`).
-    let Some(wrapper) = (unsafe { data.cast::<ServiceWrapper<D>>().as_mut() }) else {
-        return Default::default();
+    let Some(wrapper) = (unsafe { data.cast::<ServiceWrapper<D>>().as_ref() }) else {
+        return;
     };
-    let new_resolutions = D::get_supported_resolutions(&wrapper.data);
-    wrapper.resolutions = new_resolutions
+    let list: Vec<obs_service_resolution> = D::get_supported_resolutions(&wrapper.data)
         .into_iter()
         .map(super::context::Resolution::into_raw)
         .collect();
-    // SAFETY: libobs passes valid out-pointers; the array lives in the
-    // wrapper until the next call.
+    if list.is_empty() {
+        return;
+    }
+    // The caller owns the array and frees it with `bfree` (as OBS's stream
+    // settings do with rtmp-services' `bmemdup`), so it must come from bmalloc.
+    let bytes = std::mem::size_of_val(list.as_slice());
+    // SAFETY: plain allocation; bmalloc aborts instead of returning null.
+    let array = unsafe { bmalloc(bytes) }.cast::<obs_service_resolution>();
+    // SAFETY: `array` has room for `list.len()` elements and does not overlap
+    // `list`; libobs passes valid out-pointers.
     unsafe {
-        *resolutions = wrapper.resolutions.as_mut_ptr();
-        *count = wrapper.resolutions.len();
+        std::ptr::copy_nonoverlapping(list.as_ptr(), array, list.len());
+        *resolutions = array;
+        *count = list.len();
     }
 }
 
