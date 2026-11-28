@@ -13,12 +13,21 @@ their scene, every other workspace to `DEFAULT_SCENE`. Ctrl+C stops it.
 
 ```sh
 cd scripts
-uv run main.py        # or: python -m pip install obsws-python && python main.py
+OBS_PASSWORD='your obs-websocket password' uv run main.py
+# or: python -m pip install obsws-python && OBS_PASSWORD=… python main.py
 ```
+
+Connection settings, each from a command-line argument, else an environment variable, else
+OBS's default:
+
+| Argument | Environment variable | Default |
+| :--- | :--- | :--- |
+| `--host` | `OBS_HOST` | `localhost` |
+| `--port` | `OBS_PORT` | `4455` |
+| `--password` | `OBS_PASSWORD` | none |
+
+Prefer `OBS_PASSWORD` over `--password`: command-line arguments are visible to other users in
+process lists.
 
 Requires Python ≥ 3.12, sway, and obs-websocket enabled in OBS
 (**Tools → WebSocket Server Settings**).
-
-> [!WARNING]
-> The connection settings (`host`, `port`, `password`) are hard-coded in `conn_param` at the
-> top of `main.py`. Put your own obs-websocket password there locally and don't commit it.

@@ -1,13 +1,28 @@
+import argparse
 import json
 import asyncio
+import os
 from contextlib import contextmanager
 import obsws_python as obs
 
-conn_param = {
-    "host": "localhost",
-    "port": 4455,
-    "password": "kTUby09Oaay5PEKI",
-}
+
+def connection_settings():
+    """obs-websocket host, port and password: command-line arguments first, then the
+    OBS_HOST / OBS_PORT / OBS_PASSWORD environment variables, then OBS's defaults
+    (localhost:4455, no password). Never hard-code the password here."""
+    parser = argparse.ArgumentParser(description="Switch OBS scenes with sway workspaces.")
+    parser.add_argument("--host", default=os.environ.get("OBS_HOST", "localhost"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("OBS_PORT", "4455")))
+    parser.add_argument(
+        "--password",
+        default=os.environ.get("OBS_PASSWORD", ""),
+        help="prefer the OBS_PASSWORD environment variable: arguments show up in process lists",
+    )
+    args = parser.parse_args()
+    return {"host": args.host, "port": args.port, "password": args.password}
+
+
+conn_param = {}
 
 WORKSPACE_TO_SCENE = {
     "1": "screensaver",
@@ -57,6 +72,7 @@ async def listen_for_workspaces():
 
 
 if __name__ == "__main__":
+    conn_param.update(connection_settings())
     try:
         asyncio.run(listen_for_workspaces())
     except KeyboardInterrupt:
