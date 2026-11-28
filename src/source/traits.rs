@@ -162,6 +162,9 @@ pub trait VideoRenderSource: Sized {
 
 /// Renders the source's audio.
 ///
+/// The SDK does not expose libobs's audio mix buffers yet, so a source using
+/// this callback contributes no audio: OBS is told no audio was produced.
+///
 /// Enable with
 /// [`SourceInfoBuilder::enable_audio_render`](super::SourceInfoBuilder::enable_audio_render).
 pub trait AudioRenderSource: Sized {

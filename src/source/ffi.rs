@@ -223,8 +223,11 @@ pub unsafe extern "C" fn audio_render<D: AudioRenderSource>(
     let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     let mut global = GlobalContext;
     D::audio_render(&mut wrapper.data, &mut global);
-    // TODO: understand what this bool is
-    true
+    // `true` would tell libobs that `ts_out` and the mix buffers hold audio for
+    // this tick. The trait cannot fill them yet, so report "no audio": libobs
+    // then marks the source's audio as pending instead of reading a garbage
+    // timestamp (which pushed audio buffering to its maximum).
+    false
 }
 
 pub unsafe extern "C" fn get_properties<D: GetPropertiesSource>(
