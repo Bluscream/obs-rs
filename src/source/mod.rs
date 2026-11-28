@@ -830,12 +830,13 @@ impl<D: Sourceable> SourceInfoBuilder<D> {
             self.info.output_flags |= OBS_SOURCE_VIDEO;
         }
 
-        if self.info.audio_render.is_some() || self.info.filter_audio.is_some() {
-            self.info.output_flags |= OBS_SOURCE_AUDIO;
-        }
-        // libobs only calls `audio_render` for composite sources.
+        // libobs only calls `audio_render` for composite sources, and refuses
+        // to register a composite source that also sets `OBS_SOURCE_AUDIO`
+        // ("Composite sources cannot be audio sources").
         if self.info.audio_render.is_some() {
             self.info.output_flags |= OBS_SOURCE_COMPOSITE;
+        } else if self.info.filter_audio.is_some() {
+            self.info.output_flags |= OBS_SOURCE_AUDIO;
         }
 
         if self.info.media_get_state.is_some() || self.info.media_play_pause.is_some() {
@@ -950,4 +951,46 @@ impl_source_builder! {
     mouse_move => MouseMoveSource
     key_click => KeyClickSource
     focus => FocusSource
+}
+
+#[cfg(test)]
+mod flag_tests {
+    use super::context::{AudioRenderContext, CreatableSourceContext};
+    use super::traits::{AudioRenderSource, CreateError, Sourceable};
+    use super::*;
+
+    struct Composite;
+
+    impl Sourceable for Composite {
+        fn get_id() -> &'static CStr {
+            c"flag_test_composite"
+        }
+
+        fn get_type() -> SourceType {
+            SourceType::Input
+        }
+
+        fn create(
+            _context: &mut CreatableSourceContext<Self>,
+            _source: SourceRef,
+        ) -> Result<Self, CreateError> {
+            Ok(Self)
+        }
+    }
+
+    impl AudioRenderSource for Composite {
+        fn audio_render(&mut self, _audio: &mut AudioRenderContext) {}
+    }
+
+    /// Regression: libobs refuses to register a composite source that also
+    /// sets `OBS_SOURCE_AUDIO`.
+    #[test]
+    fn audio_render_makes_a_composite_not_an_audio_source() {
+        let info = SourceInfoBuilder::<Composite>::new()
+            .enable_audio_render()
+            .build();
+        let flags = info.info.output_flags;
+        assert_ne!(flags & OBS_SOURCE_COMPOSITE, 0);
+        assert_eq!(flags & OBS_SOURCE_AUDIO, 0);
+    }
 }
