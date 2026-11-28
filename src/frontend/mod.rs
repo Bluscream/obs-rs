@@ -59,11 +59,11 @@
 //! ```
 
 use std::ffi::{CStr, CString};
-use std::os::raw::{c_char, c_int, c_void};
+use std::os::raw::{c_int, c_void};
 use std::path::PathBuf;
 
 use obs_sys_rs::{
-    bfree, config_t, obs_frontend_defer_save_begin, obs_frontend_defer_save_end,
+    config_t, obs_frontend_defer_save_begin, obs_frontend_defer_save_end,
     obs_frontend_get_current_preview_scene, obs_frontend_get_current_profile,
     obs_frontend_get_current_profile_path, obs_frontend_get_current_scene,
     obs_frontend_get_current_scene_collection, obs_frontend_get_current_transition,
@@ -88,6 +88,7 @@ use obs_sys_rs::{
 use obs_sys_rs::{obs_frontend_get_app_config, obs_frontend_get_user_config};
 
 use crate::source::SourceRef;
+pub(crate) use crate::string::take_bfree_string;
 use crate::wrapper::PtrWrapper;
 
 mod callbacks;
@@ -799,29 +800,4 @@ pub fn add_custom_qdock(id: &str, dock: OwnedQtPtr) -> Result<bool, std::ffi::Nu
     let id = CString::new(id)?;
     // SAFETY: the C string outlives the call; OBS takes ownership of the dock.
     Ok(unsafe { obs_sys_rs::obs_frontend_add_custom_qdock(id.as_ptr(), dock.into_raw()) })
-}
-
-// ---------------------------------------------------------------------------
-// Internal helpers
-// ---------------------------------------------------------------------------
-
-/// Consumes a `*mut c_char` returned from a `bfree`-managed OBS API,
-/// returning an owned `String`. The pointer is freed with `bfree` regardless
-/// of whether the contents are valid UTF-8.
-///
-/// # Safety
-///
-/// `ptr` must be either null or a pointer obtained from an OBS API whose
-/// documented contract is "free with bfree".
-pub(crate) unsafe fn take_bfree_string(ptr: *mut c_char) -> Option<String> {
-    if ptr.is_null() {
-        return None;
-    }
-    // SAFETY: `ptr` is non-null (checked above) and NUL-terminated.
-    let s = unsafe { CStr::from_ptr(ptr) }
-        .to_string_lossy()
-        .into_owned();
-    // SAFETY: `ptr` came from bmalloc and is freed exactly once.
-    unsafe { bfree(ptr.cast::<c_void>()) };
-    Some(s)
 }

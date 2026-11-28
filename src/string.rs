@@ -1,9 +1,11 @@
 use std::{
-    ffi::{CStr, CString},
+    ffi::{CStr, CString, c_void},
     os::raw::c_char,
     path::Path,
     ptr::null,
 };
+
+use obs_sys_rs::bfree;
 
 /// Copies a C string returned from OBS into an owned [`CString`].
 /// Returns `None` if `ptr` is null.
@@ -43,4 +45,25 @@ pub fn cstring_from_path(p: &Path) -> CString {
 /// Returns the C pointer for `opt`, or null when `None`.
 pub fn ptr_or_null(opt: Option<&CStr>) -> *const c_char {
     opt.map_or(null(), CStr::as_ptr)
+}
+
+/// Consumes a `*mut c_char` returned from a `bfree`-managed OBS API,
+/// returning an owned `String`. The pointer is freed with `bfree` regardless
+/// of whether the contents are valid UTF-8.
+///
+/// # Safety
+///
+/// `ptr` must be either null or a pointer obtained from an OBS API whose
+/// documented contract is "free with bfree".
+pub(crate) unsafe fn take_bfree_string(ptr: *mut c_char) -> Option<String> {
+    if ptr.is_null() {
+        return None;
+    }
+    // SAFETY: `ptr` is non-null (checked above) and NUL-terminated.
+    let s = unsafe { CStr::from_ptr(ptr) }
+        .to_string_lossy()
+        .into_owned();
+    // SAFETY: `ptr` came from bmalloc and is freed exactly once.
+    unsafe { bfree(ptr.cast::<c_void>()) };
+    Some(s)
 }
