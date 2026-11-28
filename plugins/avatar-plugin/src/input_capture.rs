@@ -156,7 +156,7 @@ mod wayland {
                         && let Ok(device) = Device::open(&path)
                         && is_keyboard(&device)
                     {
-                        println!(
+                        log::info!(
                             "Found keyboard: {} ({})",
                             device.name().unwrap_or("Unknown"),
                             path.display()
@@ -167,9 +167,9 @@ mod wayland {
             }
 
             if keyboards.is_empty() {
-                println!("Warning: No keyboard devices found in /dev/input/");
+                log::warn!("No keyboard devices found in /dev/input/");
             } else {
-                println!("Found {} keyboard device(s)", keyboards.len());
+                log::info!("Found {} keyboard device(s)", keyboards.len());
             }
 
             let mut devices = Vec::new();
@@ -187,11 +187,11 @@ mod wayland {
                             }
                         }
 
-                        println!("Opened device (non-blocking): {}", path.display());
+                        log::info!("Opened device (non-blocking): {}", path.display());
                         devices.push(device);
                     }
                     Err(e) => {
-                        eprintln!("Failed to open device {}: {}", path.display(), e);
+                        log::warn!("Failed to open device {}: {}", path.display(), e);
                     }
                 }
             }

@@ -162,7 +162,7 @@ impl Sourceable for AvatarSource {
             |s| PathBuf::from(s.as_ref()),
         );
 
-        println!("Avatar path: {}", avatar_path.display());
+        log::debug!("Avatar path: {}", avatar_path.display());
         let width = settings.get(c"width").unwrap_or(1280);
         let height = settings.get(c"height").unwrap_or(768);
         let speech_threshold = settings.get(c"speech_threshold").unwrap_or(0.15);
@@ -173,64 +173,64 @@ impl Sourceable for AvatarSource {
 
         // Load the avatar from its config file
         let avatar = if avatar_path.is_file() {
-            println!("Loading avatar from config file: {}", avatar_path.display());
+            log::info!("Loading avatar from config file: {}", avatar_path.display());
             match Avatar::load_from_config(&avatar_path) {
                 Ok(av) => {
-                    println!("✓\tAvatar loaded successfully!");
-                    println!("\tName: {}", av.name);
-                    println!("\tAvailable modes: {:?}", av.available_modes);
-                    println!("\tFace images: {} loaded", av.face_images.len());
-                    println!("\tModes loaded: {}", av.modes.len());
+                    log::info!("Avatar loaded: {}", av.name);
+                    log::debug!("Name: {}", av.name);
+                    log::debug!("Available modes: {:?}", av.available_modes);
+                    log::debug!("Face images: {} loaded", av.face_images.len());
+                    log::debug!("Modes loaded: {}", av.modes.len());
 
                     // Details of the current mode
                     if let Some(mode) = av.get_mode(&current_mode) {
-                        println!("\n  Current mode '{current_mode}' details:");
+                        log::debug!("Current mode '{current_mode}' details:");
                         let current_face: Option<String> = None; // This variable is not used elsewhere, so it's fine to define it here.
-                        println!("    Current face: {current_face:?}");
-                        println!("    Background: {}", mode.background.is_some());
-                        println!("    Cat background: {}", mode.cat_background.is_some());
-                        println!("    Left hand: {}", mode.left_hand.is_some());
+                        log::debug!("Current face: {current_face:?}");
+                        log::debug!("Background: {}", mode.background.is_some());
+                        log::debug!("Cat background: {}", mode.cat_background.is_some());
+                        log::debug!("Left hand: {}", mode.left_hand.is_some());
                         if let Some(ref lh) = mode.left_hand {
-                            println!("      - up_image: {}", lh.up_image.path.display());
-                            println!("      - frame_images: {}", lh.frame_images.len());
+                            log::debug!("- up_image: {}", lh.up_image.path.display());
+                            log::debug!("- frame_images: {}", lh.frame_images.len());
                         }
-                        println!("    Right hand: {}", mode.right_hand.is_some());
+                        log::debug!("Right hand: {}", mode.right_hand.is_some());
                         if let Some(ref rh) = mode.right_hand {
-                            println!("      - up_image: {}", rh.up_image.path.display());
-                            println!("      - frame_images: {}", rh.frame_images.len());
+                            log::debug!("- up_image: {}", rh.up_image.path.display());
+                            log::debug!("- frame_images: {}", rh.frame_images.len());
                         }
-                        println!("    Key images: {} keys", mode.key_images.len());
+                        log::debug!("Key images: {} keys", mode.key_images.len());
                         for key in mode.key_images.keys() {
-                            println!("      - {key}");
+                            log::debug!("- {key}");
                         }
                     } else {
-                        eprintln!("  ✗ WARNING: Current mode '{current_mode}' not found!");
-                        eprintln!("     Available modes: {:?}", av.available_modes);
+                        log::warn!("Current mode '{current_mode}' not found!");
+                        log::warn!("Available modes: {:?}", av.available_modes);
                     }
 
                     Some(av)
                 }
                 Err(e) => {
-                    eprintln!("✗ Failed to load avatar from config: {e:?}");
+                    log::error!("✗ Failed to load avatar from config: {e:?}");
                     None
                 }
             }
         } else if avatar_path.is_dir() {
-            println!("Loading avatar from directory: {}", avatar_path.display());
+            log::info!("Loading avatar from directory: {}", avatar_path.display());
             match Avatar::load_from_file(&avatar_path) {
                 Ok(av) => {
-                    println!("✓ Avatar loaded successfully!");
-                    println!("  Name: {}", av.name);
-                    println!("  Available modes: {:?}", av.available_modes);
+                    log::debug!("✓ Avatar loaded successfully!");
+                    log::debug!("Name: {}", av.name);
+                    log::debug!("Available modes: {:?}", av.available_modes);
                     Some(av)
                 }
                 Err(e) => {
-                    eprintln!("✗ Failed to load avatar from directory: {e:?}");
+                    log::error!("✗ Failed to load avatar from directory: {e:?}");
                     None
                 }
             }
         } else {
-            eprintln!(
+            log::warn!(
                 "✗ Avatar path is neither file nor directory: {}",
                 avatar_path.display()
             );
@@ -238,7 +238,7 @@ impl Sourceable for AvatarSource {
         };
 
         if avatar.is_none() {
-            eprintln!("Failed to load avatar from: {}", avatar_path.display());
+            log::error!("Failed to load avatar from: {}", avatar_path.display());
         }
 
         Ok(Self {
@@ -262,11 +262,11 @@ impl Sourceable for AvatarSource {
             input_capture: {
                 match input_capture::InputCapture::new() {
                     Ok(capture) => {
-                        println!("✓ Input capture initialized (polling mode)");
+                        log::info!("✓ Input capture initialized (polling mode)");
                         Some(capture)
                     }
                     Err(e) => {
-                        eprintln!("✗ Failed to initialize input capture: {e:?}");
+                        log::warn!("✗ Failed to initialize input capture: {e:?}");
                         None
                     }
                 }
@@ -366,7 +366,7 @@ impl UpdateSource for AvatarSource {
                 };
 
                 if self.avatar.is_none() {
-                    eprintln!("Failed to reload avatar from: {}", new_path.display());
+                    log::error!("Failed to reload avatar from: {}", new_path.display());
                 }
             }
         }
@@ -399,21 +399,21 @@ impl VideoTickSource for AvatarSource {
             for event in events {
                 match event {
                     input_capture::InputEvent::KeyPress(key) => {
-                        println!("🎹 Key PRESSED: {key} (0x{key:04X})");
+                        log::debug!("🎹 Key PRESSED: {key} (0x{key:04X})");
                         self.pressed_keys.insert(key.to_string());
 
                         // Name common keys
                         match key {
-                            1 => println!("   → ESC"),
-                            28 => println!("   → ENTER"),
-                            57 => println!("   → SPACE"),
-                            30 => println!("   → A"),
-                            48 => println!("   → B"),
+                            1 => log::debug!("→ ESC"),
+                            28 => log::debug!("→ ENTER"),
+                            57 => log::debug!("→ SPACE"),
+                            30 => log::debug!("→ A"),
+                            48 => log::debug!("→ B"),
                             _ => {}
                         }
                     }
                     input_capture::InputEvent::KeyRelease(key) => {
-                        println!("🎹 Key RELEASED: {key} (0x{key:04X})");
+                        log::debug!("🎹 Key RELEASED: {key} (0x{key:04X})");
                         self.pressed_keys.remove(&key.to_string());
                     }
                     // if !running.load(Ordering::Relaxed) {
@@ -451,9 +451,10 @@ impl VideoRenderSource for AvatarSource {
         let Some(mode) = avatar.get_mode(current_mode) else {
             static LOGGED_NO_MODE: atomic::AtomicBool = atomic::AtomicBool::new(false);
             if !LOGGED_NO_MODE.load(atomic::Ordering::Relaxed) {
-                eprintln!(
+                log::warn!(
                     "✗ Mode '{}' not found. Available modes: {:?}",
-                    current_mode, avatar.available_modes
+                    current_mode,
+                    avatar.available_modes
                 );
                 LOGGED_NO_MODE.store(true, atomic::Ordering::Relaxed);
             }
@@ -462,20 +463,20 @@ impl VideoRenderSource for AvatarSource {
 
         // Debug output, once
         if FIRST_RENDER.load(std::sync::atomic::Ordering::Relaxed) {
-            println!("\n=== AVATAR RENDERING ===");
-            println!("Mode: {current_mode}");
-            println!("Face: {current_face:?}");
-            println!("Has background: {}", mode.background.is_some());
-            println!("Has cat_background: {}", mode.cat_background.is_some());
-            println!("Has left_hand: {}", mode.left_hand.is_some());
-            println!("Has right_hand: {}", mode.right_hand.is_some());
-            println!("Left hand key frames: {}", mode.left_hand_key_frames.len());
-            println!(
+            log::debug!("=== AVATAR RENDERING ===");
+            log::debug!("Mode: {current_mode}");
+            log::debug!("Face: {current_face:?}");
+            log::debug!("Has background: {}", mode.background.is_some());
+            log::debug!("Has cat_background: {}", mode.cat_background.is_some());
+            log::debug!("Has left_hand: {}", mode.left_hand.is_some());
+            log::debug!("Has right_hand: {}", mode.right_hand.is_some());
+            log::debug!("Left hand key frames: {}", mode.left_hand_key_frames.len());
+            log::debug!(
                 "Right hand key frames: {}",
                 mode.right_hand_key_frames.len()
             );
-            println!("Key images: {}", mode.key_images.len());
-            println!("=========================\n");
+            log::debug!("Key images: {}", mode.key_images.len());
+            log::debug!("=========================");
             FIRST_RENDER.store(false, std::sync::atomic::Ordering::Relaxed);
         }
 
@@ -587,7 +588,7 @@ impl VideoRenderSource for AvatarSource {
         // Debug output (less often)
         let frame = FRAME_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if frame.is_multiple_of(300) {
-            println!("✓ Rendered frame {frame}");
+            log::debug!("✓ Rendered frame {frame}");
         }
     }
 }
@@ -626,11 +627,11 @@ impl KeyClickSource for AvatarSource {
             if let Some(fid) = face_id {
                 // Check that the face exists
                 if avatar.face_images.contains_key(fid) {
-                    println!("Switching to face: {fid}");
+                    log::debug!("Switching to face: {fid}");
                     self.current_face = Some(fid.to_string());
                 }
             } else if key_str == "0" || key_str == "escape" {
-                println!("Clearing face");
+                log::debug!("Clearing face");
                 self.current_face = None;
             }
 
@@ -719,6 +720,14 @@ impl Module for AvatarModule {
     }
 
     fn load(&mut self, load_context: &mut LoadContext) -> bool {
+        // Route `log` records to the OBS log (debug details are dropped).
+        let logger = obs_rs::log::Logger::new()
+            .with_max_level(log::LevelFilter::Info)
+            .with_promote_debug(false);
+        if logger.init().is_err() {
+            // Another plugin in this process already installed a `log` backend.
+            eprintln!("[avatar-plugin] logger already initialised");
+        }
         let source = load_context
             .create_source_builder::<AvatarSource>()
             .enable_get_name()
@@ -741,11 +750,11 @@ impl Module for AvatarModule {
     }
 
     fn unload(&mut self) {
-        println!("Avatar Plugin: Unloading module...");
+        log::info!("Avatar Plugin: Unloading module...");
         // Note: Resources (textures, input devices) are automatically cleaned up
         // when AvatarSource instances are dropped by OBS.
         // No manual cleanup is required here for the current architecture.
-        println!("Avatar Plugin: Module unloaded successfully.");
+        log::info!("Avatar Plugin: Module unloaded successfully.");
     }
 
     fn description() -> &'static CStr {

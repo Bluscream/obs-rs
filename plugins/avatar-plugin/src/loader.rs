@@ -580,7 +580,7 @@ impl Avatar {
                     modes.insert(mode_name.clone(), loaded_mode);
                 }
                 Err(e) => {
-                    eprintln!("Warning: Failed to load mode '{mode_name}': {e:?}");
+                    log::warn!("Failed to load mode '{mode_name}': {e:?}");
                 }
             }
         }
