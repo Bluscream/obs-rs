@@ -123,7 +123,9 @@ impl Properties {
     /// otherwise the list is restricted to the items added via
     /// [`ListProp::push`] / [`ListProp::insert`].
     ///
-    /// Returns `None` if the tree already has a property called `name`.
+    /// Returns `None` if the tree already has a property called `name`, or
+    /// if `editable` is set for a non-string list (libobs only allows
+    /// editable `CString` lists).
     pub fn add_list<T: ListType>(
         &mut self,
         name: &CStr,
