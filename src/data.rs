@@ -13,7 +13,7 @@ use obs_sys_rs::{
     obs_data_item_get_bool, obs_data_item_get_double, obs_data_item_get_int, obs_data_item_get_obj,
     obs_data_item_get_string, obs_data_item_gettype, obs_data_item_numtype, obs_data_item_release,
     obs_data_item_t, obs_data_number_type, obs_data_number_type_OBS_DATA_NUM_DOUBLE,
-    obs_data_number_type_OBS_DATA_NUM_INT, obs_data_release, obs_data_set_bool,
+    obs_data_number_type_OBS_DATA_NUM_INT, obs_data_release, obs_data_set_array, obs_data_set_bool,
     obs_data_set_default_bool, obs_data_set_default_double, obs_data_set_default_int,
     obs_data_set_default_obj, obs_data_set_default_string, obs_data_set_int, obs_data_set_string,
     obs_data_t, obs_data_type, obs_data_type_OBS_DATA_ARRAY, obs_data_type_OBS_DATA_BOOLEAN,
@@ -458,6 +458,14 @@ impl DataObj<'_> {
     pub fn set_bool(&mut self, name: impl AsRef<CStr>, value: bool) {
         // SAFETY: `self.raw` is the live object this wrapper holds a reference to; `name` outlives the call.
         unsafe { obs_data_set_bool(self.raw, name.as_ref().as_ptr(), value) }
+    }
+
+    /// Stores an array under `name`, replacing any previous value. libobs
+    /// takes its own reference, so `value` can be dropped afterwards.
+    pub fn set_array(&mut self, name: impl AsRef<CStr>, value: &DataArray<'_>) {
+        // SAFETY: `self.raw` and `value` are live objects these wrappers hold references
+        // to; `name` outlives the call, and libobs adds its own reference to the array.
+        unsafe { obs_data_set_array(self.raw, name.as_ref().as_ptr(), value.as_ptr().cast_mut()) }
     }
 
     /// Reads `name` with `obs_data_get_string` semantics.
