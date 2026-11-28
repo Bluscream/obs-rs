@@ -1625,6 +1625,7 @@ dependencies = [
  "restreamer",
  "serde",
  "serde_json",
+ "url",
 ]
 
 [[package]]
@@ -2002,7 +2003,7 @@ checksum = "7a2d987857b319362043e95f5353c0535c1f58eec5336fdfcf626430af7def58"
 [[package]]
 name = "restreamer"
 version = "0.1.0"
-source = "git+https://github.com/Bluscream/restreamer-rs?rev=ca869509c1f389fcee43d6c8bd92834d9dfd2b47#ca869509c1f389fcee43d6c8bd92834d9dfd2b47"
+source = "git+https://github.com/Bluscream/restreamer-rs?rev=50d4d95cbe8694c4f4787145392ce88fcff810f1#50d4d95cbe8694c4f4787145392ce88fcff810f1"
 dependencies = [
  "log",
  "percent-encoding",
