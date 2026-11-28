@@ -1,15 +1,18 @@
-use super::context::{CreatableSourceContext, GlobalContext, VideoRenderContext};
-use super::{EnumActiveContext, EnumAllContext};
+use super::context::{
+    AudioRenderContext, CreatableSourceContext, GlobalContext, VideoRenderContext,
+};
+use super::{EnumActiveContext, EnumAllContext, EnumProc};
 use super::{
     SourceRef,
     traits::{
         ActivateSource, AudioRenderSource, DeactivateSource, EnumActiveSource, EnumAllSource,
         FilterAudioSource, FilterVideoSource, FocusSource, GetDefaultsSource, GetHeightSource,
-        GetNameSource, GetPropertiesSource, GetWidthSource, KeyClickSource, MediaGetDurationSource,
-        MediaGetStateSource, MediaGetTimeSource, MediaNextSource, MediaPlayPauseSource,
-        MediaPreviousSource, MediaRestartSource, MediaSetTimeSource, MediaStopSource,
-        MouseClickSource, MouseMoveSource, MouseWheelSource, Sourceable, TransitionStartSource,
-        TransitionStopSource, UpdateSource, VideoRenderSource, VideoTickSource,
+        GetNameSource, GetPropertiesSource, GetWidthSource, HideSource, KeyClickSource,
+        MediaGetDurationSource, MediaGetStateSource, MediaGetTimeSource, MediaNextSource,
+        MediaPlayPauseSource, MediaPreviousSource, MediaRestartSource, MediaSetTimeSource,
+        MediaStopSource, MouseClickSource, MouseMoveSource, MouseWheelSource, ShowSource,
+        Sourceable, TransitionStartSource, TransitionStopSource, UpdateSource, VideoRenderSource,
+        VideoTickSource,
     },
 };
 use crate::media::{audio::AudioDataContext, video::VideoDataSourceContext};
@@ -47,6 +50,9 @@ use obs_sys_rs::{
 /// interior mutability, or a lock that survives re-entrant callbacks).
 struct DataWrapper<D> {
     data: D,
+    /// The `obs_source_t` this instance belongs to, which the enum
+    /// callbacks report as the parent of each child.
+    source: *mut obs_source_t,
     #[allow(clippy::type_complexity)]
     hotkey_callbacks: HashMap<obs_hotkey_id, Box<dyn FnMut(&mut Hotkey, &mut D)>>,
 }
@@ -76,10 +82,11 @@ impl<D> DataWrapper<D> {
     }
 }
 
-impl<D> From<D> for DataWrapper<D> {
-    fn from(data: D) -> Self {
+impl<D> DataWrapper<D> {
+    fn new(data: D, source: *mut obs_source_t) -> Self {
         Self {
             data,
+            source,
             hotkey_callbacks: HashMap::new(),
         }
     }
@@ -125,6 +132,8 @@ impl_simple_fn_ref!(
 impl_simple_fn_mut!(
     activate => ActivateSource
     deactivate => DeactivateSource
+    show => ShowSource
+    hide => HideSource
 );
 
 pub unsafe extern "C" fn create<D: Sourceable>(
@@ -166,7 +175,7 @@ pub unsafe extern "C" fn create<D: Sourceable>(
         }
     };
 
-    let wrapper = DataWrapper::from(data);
+    let wrapper = DataWrapper::new(data, source);
     forget(context.settings);
     let callbacks = context.hotkey_callbacks;
 
@@ -207,27 +216,26 @@ pub unsafe extern "C" fn video_render<D: VideoRenderSource>(
     // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
     let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
     let mut global = GlobalContext;
-    let mut render = VideoRenderContext;
+    let mut render = VideoRenderContext::new();
     D::video_render(&mut wrapper.data, &mut global, &mut render);
 }
 
 pub unsafe extern "C" fn audio_render<D: AudioRenderSource>(
     data: *mut std::os::raw::c_void,
-    _ts_out: *mut u64,
-    _audio_output: *mut obs_source_audio_mix,
-    _mixers: u32,
-    _channels: size_t,
+    ts_out: *mut u64,
+    audio_output: *mut obs_source_audio_mix,
+    mixers: u32,
+    channels: size_t,
     _sample_rate: size_t,
 ) -> bool {
     // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
     let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
-    let mut global = GlobalContext;
-    D::audio_render(&mut wrapper.data, &mut global);
-    // `true` would tell libobs that `ts_out` and the mix buffers hold audio for
-    // this tick. The trait cannot fill them yet, so report "no audio": libobs
-    // then marks the source's audio as pending instead of reading a garbage
-    // timestamp (which pushed audio buffering to its maximum).
-    false
+    // SAFETY: these are this callback's live arguments, valid until it returns.
+    let mut audio = unsafe { AudioRenderContext::new(ts_out, audio_output, mixers, channels) };
+    D::audio_render(&mut wrapper.data, &mut audio);
+    // `false` (nothing written) makes libobs mark the source's audio as
+    // pending instead of reading an unset timestamp.
+    audio.produced()
 }
 
 pub unsafe extern "C" fn get_properties<D: GetPropertiesSource>(
@@ -241,23 +249,31 @@ pub unsafe extern "C" fn get_properties<D: GetPropertiesSource>(
 
 pub unsafe extern "C" fn enum_active_sources<D: EnumActiveSource>(
     data: *mut std::os::raw::c_void,
-    _enum_callback: obs_source_enum_proc_t,
-    _param: *mut std::os::raw::c_void,
+    enum_callback: obs_source_enum_proc_t,
+    param: *mut std::os::raw::c_void,
 ) {
     // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
     let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
-    let context = EnumActiveContext {};
+    let context = EnumActiveContext(EnumProc {
+        parent: wrapper.source,
+        callback: enum_callback,
+        param,
+    });
     D::enum_active_sources(&mut wrapper.data, &context);
 }
 
 pub unsafe extern "C" fn enum_all_sources<D: EnumAllSource>(
     data: *mut std::os::raw::c_void,
-    _enum_callback: obs_source_enum_proc_t,
-    _param: *mut std::os::raw::c_void,
+    enum_callback: obs_source_enum_proc_t,
+    param: *mut std::os::raw::c_void,
 ) {
     // SAFETY: `data` is the live `DataWrapper` `create` returned (see `DataWrapper`).
     let wrapper: &mut DataWrapper<D> = unsafe { &mut *data.cast::<DataWrapper<D>>() };
-    let context = EnumAllContext {};
+    let context = EnumAllContext(EnumProc {
+        parent: wrapper.source,
+        callback: enum_callback,
+        param,
+    });
     D::enum_all_sources(&mut wrapper.data, &context);
 }
 

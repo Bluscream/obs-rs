@@ -16,7 +16,9 @@ use obs_rs::properties::{
     BoolProp, ColorProp, EditableListProp, EditableListType, FontProp, NumberProp, PathProp,
     PathType, Properties, TextProp, TextType,
 };
-use obs_rs::source::context::{CreatableSourceContext, GlobalContext, VideoRenderContext};
+use obs_rs::source::context::{
+    AudioRenderContext, CreatableSourceContext, GlobalContext, VideoRenderContext,
+};
 use obs_rs::source::traits::{
     ActivateSource, AudioRenderSource, CreateError, DeactivateSource, EnumActiveSource,
     EnumAllSource, FocusSource, GetDefaultsSource, GetHeightSource, GetNameSource,
@@ -297,7 +299,8 @@ impl VideoRenderSource for KitchenSinkSource {
 }
 
 impl AudioRenderSource for KitchenSinkSource {
-    fn audio_render(&mut self, _context: &mut GlobalContext) {}
+    // Silent: it has no children whose audio it could forward.
+    fn audio_render(&mut self, _audio: &mut AudioRenderContext) {}
 }
 
 impl ActivateSource for KitchenSinkSource {

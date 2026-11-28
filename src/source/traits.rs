@@ -2,7 +2,9 @@ use std::ffi::CStr;
 
 use obs_sys_rs::{obs_key_event, obs_mouse_event};
 
-use super::context::{CreatableSourceContext, GlobalContext, VideoRenderContext};
+use super::context::{
+    AudioRenderContext, CreatableSourceContext, GlobalContext, VideoRenderContext,
+};
 use super::{EnumActiveContext, EnumAllContext, SourceRef, SourceType};
 use crate::data::DataObj;
 use crate::media::state::MediaState;
@@ -90,6 +92,25 @@ pub trait DeactivateSource: Sized {
     fn deactivate(&mut self);
 }
 
+/// Notifies the source that it became visible somewhere: program, preview,
+/// a projector or a properties window.
+///
+/// Enable with
+/// [`SourceInfoBuilder::enable_show`](super::SourceInfoBuilder::enable_show).
+pub trait ShowSource: Sized {
+    /// Called when the source starts being shown.
+    fn show(&mut self);
+}
+
+/// Notifies the source that it is no longer shown anywhere.
+///
+/// Enable with
+/// [`SourceInfoBuilder::enable_hide`](super::SourceInfoBuilder::enable_hide).
+pub trait HideSource: Sized {
+    /// Called when the source stops being shown.
+    fn hide(&mut self);
+}
+
 /// Applies a new settings object to a running source.
 ///
 /// Enable with
@@ -160,16 +181,18 @@ pub trait VideoRenderSource: Sized {
     fn video_render(&mut self, context: &mut GlobalContext, render: &mut VideoRenderContext);
 }
 
-/// Renders the source's audio.
+/// Renders a composite source's audio from its children, once per audio
+/// tick on the audio thread.
 ///
-/// The SDK does not expose libobs's audio mix buffers yet, so a source using
-/// this callback contributes no audio: OBS is told no audio was produced.
+/// Enabling it registers the source as composite (`OBS_SOURCE_COMPOSITE`).
+/// Write audio through the context, e.g.
+/// [`AudioRenderContext::forward_child`]; write nothing to stay silent.
 ///
 /// Enable with
 /// [`SourceInfoBuilder::enable_audio_render`](super::SourceInfoBuilder::enable_audio_render).
 pub trait AudioRenderSource: Sized {
     /// Called when OBS asks the source to produce audio output.
-    fn audio_render(&mut self, context: &mut GlobalContext);
+    fn audio_render(&mut self, audio: &mut AudioRenderContext);
 }
 
 /// Builds the user-facing [`Properties`] panel for the source.

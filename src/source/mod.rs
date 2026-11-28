@@ -44,31 +44,33 @@ pub use push::*;
 pub use traits::*;
 
 use obs_sys_rs::{
-    OBS_SOURCE_ASYNC_VIDEO, OBS_SOURCE_AUDIO, OBS_SOURCE_CONTROLLABLE_MEDIA,
-    OBS_SOURCE_INTERACTION, OBS_SOURCE_VIDEO, obs_enum_input_types, obs_filter_get_target,
-    obs_get_source_by_name, obs_get_source_by_uuid, obs_icon_type,
-    obs_icon_type_OBS_ICON_TYPE_AUDIO_INPUT, obs_icon_type_OBS_ICON_TYPE_AUDIO_OUTPUT,
-    obs_icon_type_OBS_ICON_TYPE_BROWSER, obs_icon_type_OBS_ICON_TYPE_CAMERA,
-    obs_icon_type_OBS_ICON_TYPE_COLOR, obs_icon_type_OBS_ICON_TYPE_CUSTOM,
-    obs_icon_type_OBS_ICON_TYPE_DESKTOP_CAPTURE, obs_icon_type_OBS_ICON_TYPE_GAME_CAPTURE,
-    obs_icon_type_OBS_ICON_TYPE_IMAGE, obs_icon_type_OBS_ICON_TYPE_MEDIA,
-    obs_icon_type_OBS_ICON_TYPE_SLIDESHOW, obs_icon_type_OBS_ICON_TYPE_TEXT,
-    obs_icon_type_OBS_ICON_TYPE_UNKNOWN, obs_icon_type_OBS_ICON_TYPE_WINDOW_CAPTURE,
-    obs_mouse_button_type, obs_mouse_button_type_MOUSE_LEFT, obs_mouse_button_type_MOUSE_MIDDLE,
-    obs_mouse_button_type_MOUSE_RIGHT, obs_source_active, obs_source_create, obs_source_enabled,
+    OBS_SOURCE_ASYNC_VIDEO, OBS_SOURCE_AUDIO, OBS_SOURCE_COMPOSITE, OBS_SOURCE_CONTROLLABLE_MEDIA,
+    OBS_SOURCE_CUSTOM_DRAW, OBS_SOURCE_INTERACTION, OBS_SOURCE_SRGB, OBS_SOURCE_VIDEO,
+    obs_enum_input_types, obs_filter_get_target, obs_get_source_by_name, obs_get_source_by_uuid,
+    obs_icon_type, obs_icon_type_OBS_ICON_TYPE_AUDIO_INPUT,
+    obs_icon_type_OBS_ICON_TYPE_AUDIO_OUTPUT, obs_icon_type_OBS_ICON_TYPE_BROWSER,
+    obs_icon_type_OBS_ICON_TYPE_CAMERA, obs_icon_type_OBS_ICON_TYPE_COLOR,
+    obs_icon_type_OBS_ICON_TYPE_CUSTOM, obs_icon_type_OBS_ICON_TYPE_DESKTOP_CAPTURE,
+    obs_icon_type_OBS_ICON_TYPE_GAME_CAPTURE, obs_icon_type_OBS_ICON_TYPE_IMAGE,
+    obs_icon_type_OBS_ICON_TYPE_MEDIA, obs_icon_type_OBS_ICON_TYPE_SLIDESHOW,
+    obs_icon_type_OBS_ICON_TYPE_TEXT, obs_icon_type_OBS_ICON_TYPE_UNKNOWN,
+    obs_icon_type_OBS_ICON_TYPE_WINDOW_CAPTURE, obs_mouse_button_type,
+    obs_mouse_button_type_MOUSE_LEFT, obs_mouse_button_type_MOUSE_MIDDLE,
+    obs_mouse_button_type_MOUSE_RIGHT, obs_source_active, obs_source_create,
+    obs_source_create_private, obs_source_dec_active, obs_source_enabled,
     obs_source_get_base_height, obs_source_get_base_width, obs_source_get_height,
     obs_source_get_id, obs_source_get_name, obs_source_get_private_settings, obs_source_get_ref,
     obs_source_get_settings, obs_source_get_type, obs_source_get_uuid, obs_source_get_width,
-    obs_source_info, obs_source_is_group, obs_source_media_ended, obs_source_media_get_duration,
-    obs_source_media_get_state, obs_source_media_get_time, obs_source_media_next,
-    obs_source_media_play_pause, obs_source_media_previous, obs_source_media_restart,
-    obs_source_media_set_time, obs_source_media_started, obs_source_media_stop,
-    obs_source_process_filter_begin, obs_source_process_filter_end,
+    obs_source_inc_active, obs_source_info, obs_source_is_group, obs_source_media_ended,
+    obs_source_media_get_duration, obs_source_media_get_state, obs_source_media_get_time,
+    obs_source_media_next, obs_source_media_play_pause, obs_source_media_previous,
+    obs_source_media_restart, obs_source_media_set_time, obs_source_media_started,
+    obs_source_media_stop, obs_source_process_filter_begin, obs_source_process_filter_end,
     obs_source_process_filter_tech_end, obs_source_release, obs_source_set_enabled,
-    obs_source_set_name, obs_source_showing, obs_source_skip_video_filter, obs_source_t,
-    obs_source_type, obs_source_type_OBS_SOURCE_TYPE_FILTER, obs_source_type_OBS_SOURCE_TYPE_INPUT,
-    obs_source_type_OBS_SOURCE_TYPE_SCENE, obs_source_type_OBS_SOURCE_TYPE_TRANSITION,
-    obs_source_update,
+    obs_source_set_hidden, obs_source_set_name, obs_source_showing, obs_source_skip_video_filter,
+    obs_source_t, obs_source_type, obs_source_type_OBS_SOURCE_TYPE_FILTER,
+    obs_source_type_OBS_SOURCE_TYPE_INPUT, obs_source_type_OBS_SOURCE_TYPE_SCENE,
+    obs_source_type_OBS_SOURCE_TYPE_TRANSITION, obs_source_update,
 };
 
 use super::graphics::{
@@ -198,6 +200,24 @@ impl SourceRef {
         };
         // SAFETY: libobs returns null or a new reference, which the wrapper takes over.
         unsafe { Self::from_raw_unchecked(raw) }.ok_or(Error::NulPointer("obs_source_create"))
+    }
+
+    /// Creates a private source (`obs_source_create_private`): not listed in
+    /// the UI, not saved with the scene collection, and not found by name.
+    /// Use it for children a source renders itself.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::NulPointer`] if libobs cannot create a source of type `id`.
+    pub fn create_private(id: &CStr, name: &CStr, settings: Option<&DataObj<'_>>) -> Result<Self> {
+        // SAFETY: the borrowed `DataObj` outlives the call that receives the pointer.
+        let settings = settings.map_or(std::ptr::null_mut(), |data| unsafe { data.as_ptr_mut() });
+        // SAFETY: the C strings outlive the call and `settings` is null or borrowed from
+        // a `DataObj` that outlives it; libobs takes its own reference.
+        let raw = unsafe { obs_source_create_private(id.as_ptr(), name.as_ptr(), settings) };
+        // SAFETY: libobs returns null or a new reference, which the wrapper takes over.
+        unsafe { Self::from_raw_unchecked(raw) }
+            .ok_or(Error::NulPointer("obs_source_create_private"))
     }
 
     /// Looks up a public source by UUID (`obs_get_source_by_uuid`).
@@ -346,6 +366,29 @@ impl SourceRef {
         // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
         // the other arguments are plain values.
         unsafe { obs_source_active(self.inner) }
+    }
+
+    /// Hides a public source from OBS's source lists and leaves it out of
+    /// the saved scene collection (`obs_source_set_hidden`). It can still be
+    /// found by name, e.g. by a projector.
+    pub fn set_hidden(&mut self, hidden: bool) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to;
+        // the other arguments are plain values.
+        unsafe { obs_source_set_hidden(self.inner, hidden) }
+    }
+
+    /// Counts one more reason for this source to be active, as if it were
+    /// on the program output (`obs_source_inc_active`). Pair every call with
+    /// [`dec_active`](Self::dec_active).
+    pub fn inc_active(&self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to.
+        unsafe { obs_source_inc_active(self.inner) }
+    }
+
+    /// Undoes one [`inc_active`](Self::inc_active) (`obs_source_dec_active`).
+    pub fn dec_active(&self) {
+        // SAFETY: `self.inner` is the live object this wrapper holds a reference to.
+        unsafe { obs_source_dec_active(self.inner) }
     }
 
     /// Returns whether the source is enabled.
@@ -601,17 +644,98 @@ impl SourceRef {
     }
 }
 
-/// Marker context passed to [`EnumActiveSource::enum_active_sources`].
+/// The callback libobs passes to `enum_active_sources`/`enum_all_sources`.
+#[derive(Debug)]
+pub(crate) struct EnumProc {
+    pub(crate) parent: *mut obs_source_t,
+    pub(crate) callback: obs_sys_rs::obs_source_enum_proc_t,
+    pub(crate) param: *mut std::ffi::c_void,
+}
+
+impl EnumProc {
+    fn report(&self, child: &SourceRef) {
+        // SAFETY: the wrapper keeps `child` alive for the call.
+        self.report_raw(unsafe { child.as_ptr().cast_mut() });
+    }
+
+    fn report_raw(&self, child: *mut obs_source_t) {
+        if let Some(callback) = self.callback {
+            // SAFETY: `callback`, `parent` and `param` are what libobs passed to the
+            // enum callback that created this context, which is still running.
+            unsafe { callback(self.parent, child, self.param) }
+        }
+    }
+}
+
+#[cfg(test)]
+mod enum_tests {
+    use super::*;
+
+    unsafe extern "C" fn record(
+        parent: *mut obs_source_t,
+        child: *mut obs_source_t,
+        param: *mut std::ffi::c_void,
+    ) {
+        // SAFETY: the test passes a `Vec<(usize, usize)>` as `param`.
+        let seen = unsafe { &mut *param.cast::<Vec<(usize, usize)>>() };
+        seen.push((parent as usize, child as usize));
+    }
+
+    #[test]
+    fn reports_parent_and_child_to_the_libobs_callback() {
+        let mut seen: Vec<(usize, usize)> = Vec::new();
+        let proc_ = EnumProc {
+            parent: 0x10 as *mut obs_source_t,
+            callback: Some(record),
+            param: (&raw mut seen).cast(),
+        };
+        proc_.report_raw(0x20 as *mut obs_source_t);
+        proc_.report_raw(0x30 as *mut obs_source_t);
+        assert_eq!(seen, [(0x10, 0x20), (0x10, 0x30)]);
+    }
+
+    #[test]
+    fn missing_callback_is_a_no_op() {
+        let proc_ = EnumProc {
+            parent: std::ptr::null_mut(),
+            callback: None,
+            param: std::ptr::null_mut(),
+        };
+        proc_.report_raw(std::ptr::null_mut());
+    }
+}
+
+/// Passed to [`EnumActiveSource::enum_active_sources`]: report each child
+/// that is active while this source is.
+///
+/// libobs uses the answer to activate, show and render children along with
+/// their parent (audio included), so a source that renders a child must
+/// report it.
 ///
 /// [`EnumActiveSource::enum_active_sources`]: traits::EnumActiveSource::enum_active_sources
 #[derive(Debug)]
-pub struct EnumActiveContext {}
+pub struct EnumActiveContext(pub(crate) EnumProc);
 
-/// Marker context passed to [`EnumAllSource::enum_all_sources`].
+impl EnumActiveContext {
+    /// Reports `child` to libobs.
+    pub fn enumerate(&self, child: &SourceRef) {
+        self.0.report(child);
+    }
+}
+
+/// Passed to [`EnumAllSource::enum_all_sources`]: report every child,
+/// active or not.
 ///
 /// [`EnumAllSource::enum_all_sources`]: traits::EnumAllSource::enum_all_sources
 #[derive(Debug)]
-pub struct EnumAllContext {}
+pub struct EnumAllContext(pub(crate) EnumProc);
+
+impl EnumAllContext {
+    /// Reports `child` to libobs.
+    pub fn enumerate(&self, child: &SourceRef) {
+        self.0.report(child);
+    }
+}
 
 /// A fully-configured source registration, ready to be handed to OBS.
 ///
@@ -709,6 +833,10 @@ impl<D: Sourceable> SourceInfoBuilder<D> {
         if self.info.audio_render.is_some() || self.info.filter_audio.is_some() {
             self.info.output_flags |= OBS_SOURCE_AUDIO;
         }
+        // libobs only calls `audio_render` for composite sources.
+        if self.info.audio_render.is_some() {
+            self.info.output_flags |= OBS_SOURCE_COMPOSITE;
+        }
 
         if self.info.media_get_state.is_some() || self.info.media_play_pause.is_some() {
             self.info.output_flags |= OBS_SOURCE_CONTROLLABLE_MEDIA;
@@ -746,6 +874,24 @@ impl<D: Sourceable> SourceInfoBuilder<D> {
         self
     }
 
+    /// Draw without the default effect (sets `OBS_SOURCE_CUSTOM_DRAW`):
+    /// `video_render` runs outside any effect pass, which a source needs
+    /// when it renders other sources itself (see
+    /// [`VideoRenderContext::render_source`](context::VideoRenderContext::render_source)).
+    #[must_use]
+    pub fn enable_custom_draw(mut self) -> Self {
+        self.info.output_flags |= OBS_SOURCE_CUSTOM_DRAW;
+        self
+    }
+
+    /// Declare that `video_render` handles sRGB correctly (sets
+    /// `OBS_SOURCE_SRGB`), as OBS's own scenes do.
+    #[must_use]
+    pub fn enable_srgb(mut self) -> Self {
+        self.info.output_flags |= OBS_SOURCE_SRGB;
+        self
+    }
+
     /// Mark this source as an audio input (sets `OBS_SOURCE_AUDIO`). Required
     /// to use [`SourceRef::as_async_audio`] and push samples via
     /// [`AsyncAudioSource::output_audio`].
@@ -776,6 +922,8 @@ impl_source_builder! {
     get_height => GetHeightSource
     activate => ActivateSource
     deactivate => DeactivateSource
+    show => ShowSource
+    hide => HideSource
     update => UpdateSource
     video_render => VideoRenderSource
     audio_render => AudioRenderSource

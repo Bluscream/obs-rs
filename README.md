@@ -65,6 +65,13 @@ OBS 33.0.3):
 - `AsyncVideoSource` / `AsyncAudioSource` hold a weak reference; once the source is destroyed
   their pushes return `Error::NulPointer`, so worker threads can stop.
 - `Vec2` / `Vec3` / `Vec4`: `dot`, `len` and `close` take `&self`.
+- `AudioRenderSource::audio_render` receives an `AudioRenderContext` (mix buffers, e.g.
+  `forward_child`) instead of `GlobalContext`, and enabling it marks the source composite;
+  before, the callback could not produce audio.
+- `EnumActiveContext` / `EnumAllContext` report children to libobs (`enumerate`); they were
+  empty markers that dropped libobs's callback.
+- `VideoRenderContext` can no longer be constructed (or `Default`-ed) outside `video_render`,
+  because `render_source` relies on running inside the render pass.
 
 ## Repository layout
 
