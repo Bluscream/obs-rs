@@ -42,6 +42,15 @@ frontend-api = ["obs-sys-rs/frontend"]
 # the dependency graph; transparent if your plugin already uses cxx-qt
 # (which depends on `cxx` itself).
 cxx-qt = ["dep:cxx", "frontend-api"]
+# `obs_rs::settings`: a plugin's settings as a JSON file (serde).
+settings = ["dep:serde", "dep:serde_json"]
+# `obs_rs::secret`: secrets in the OS credential store (Windows Credential Manager, the Linux
+# Secret Service). Pulls in keyring-core and one store crate per platform.
+secrets = [
+    "dep:keyring-core",
+    "dep:windows-native-keyring-store",
+    "dep:zbus-secret-service-keyring-store",
+]
 
 [dependencies]
 obs-sys-rs = { path = "./obs-sys-rs", version = "0.1.0", default-features = false }
@@ -51,3 +60,13 @@ num-traits = "0.2.19"
 thiserror = "2.0.17"
 enumflags2 = "0.7"
 cxx = { version = "1.0", optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+keyring-core = { version = "1", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+windows-native-keyring-store = { version = "1", optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Pure-Rust D-Bus client, so no libdbus is needed at build time.
+zbus-secret-service-keyring-store = { version = "1", features = ["rt-async-io-crypto-rust"], optional = true }

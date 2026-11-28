@@ -177,8 +177,14 @@ pub mod platform;
 pub mod properties;
 /// Crate-wide [`Error`] and [`Result`] types.
 pub mod result;
+/// Secrets in the operating system's credential store (feature `secrets`).
+#[cfg(feature = "secrets")]
+pub mod secret;
 /// Bindings for authoring custom OBS services.
 pub mod service;
+/// A plugin's settings as a JSON file (feature `settings`).
+#[cfg(feature = "settings")]
+pub mod settings;
 /// libobs signals: global and per-source handlers.
 pub mod signal;
 /// Bindings for authoring custom OBS sources.
