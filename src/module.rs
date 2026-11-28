@@ -9,13 +9,13 @@ use crate::encoder::{EncoderInfo, EncoderInfoBuilder, traits::Encodable};
 use crate::output::{OutputInfo, OutputInfoBuilder, traits::Outputable};
 use crate::service::{ServiceInfo, ServiceInfoBuilder, traits::Serviceable};
 use crate::source::{SourceInfo, SourceInfoBuilder, traits::Sourceable};
-use crate::string::cstring_from_ptr;
+use crate::string::{cstring_from_ptr, take_bfree_string};
 use crate::{Error, Result};
 use obs_sys_rs::{
     obs_encoder_info, obs_get_module_author, obs_get_module_description, obs_get_module_file_name,
-    obs_get_module_name, obs_module_t, obs_output_info, obs_register_encoder_s,
-    obs_register_output_s, obs_register_service_s, obs_register_source_s, obs_service_info,
-    obs_source_info, size_t,
+    obs_get_module_name, obs_module_get_config_path, obs_module_t, obs_output_info,
+    obs_register_encoder_s, obs_register_output_s, obs_register_service_s, obs_register_source_s,
+    obs_service_info, obs_source_info, size_t,
 };
 use std::ffi::{CStr, CString};
 use std::marker::PhantomData;
@@ -395,5 +395,25 @@ impl ModuleRef {
         // SAFETY: as for `name`.
         unsafe { cstring_from_ptr(obs_get_module_file_name(self.raw)) }
             .ok_or(Error::NulPointer("obs_get_module_file_name"))
+    }
+
+    /// Path of `file` inside this module's configuration directory
+    /// (`obs_module_config_path`), e.g.
+    /// `…/obs-studio/plugin_config/<module>/<file>` on Linux and Windows.
+    ///
+    /// OBS does not create the directory; call
+    /// [`std::fs::create_dir_all`] on the parent before writing.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Error::NulError`] if `file` contains a NUL byte, or
+    /// [`Error::NulPointer`] if OBS has no configuration path for the module.
+    pub fn config_path(&self, file: &str) -> Result<std::path::PathBuf> {
+        let file = CString::new(file)?;
+        // SAFETY: `self.raw` is this module's pointer, valid while it is loaded; `file`
+        // outlives the call, and the result is a bmalloc'd string we own and free once.
+        unsafe { take_bfree_string(obs_module_get_config_path(self.raw, file.as_ptr())) }
+            .map(std::path::PathBuf::from)
+            .ok_or(Error::NulPointer("obs_module_get_config_path"))
     }
 }
