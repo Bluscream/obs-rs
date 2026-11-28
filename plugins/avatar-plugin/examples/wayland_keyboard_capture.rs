@@ -1,6 +1,6 @@
-//! Простой тест для проверки перехвата клавиш на Wayland
+//! Simple test of keyboard capture on Wayland
 //!
-//! Запуск:
+//! Run with:
 //! ```bash
 //! cargo run --example wayland_test --features wayland
 //! ```
@@ -12,7 +12,7 @@ use std::sync::{
 use std::thread;
 use std::time::Duration;
 
-// Импортируем модуль напрямую из исходников
+// Import the module straight from the sources
 #[path = "../src/input_capture.rs"]
 mod input_capture;
 
@@ -26,13 +26,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     println!("Press keys to see events.");
     println!("Press Ctrl+C to exit.\n");
 
-    // Создаем экземпляр перехватчика
+    // Create the capture instance
     let mut capture = InputCapture::new()?;
 
     println!("[DONE] Capture initialized successfully!\n");
     println!("Monitoring keyboard events...\n");
 
-    // Флаг для остановки
+    // Stop flag
     let running = Arc::new(AtomicBool::new(true));
     let r = running.clone();
 
@@ -44,7 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let mut event_count = 0;
 
-    // Главный цикл polling
+    // Main polling loop
     while running.load(Ordering::Relaxed) {
         let events = capture.poll();
 
@@ -73,7 +73,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
 
-        // Имитируем частоту кадров 60 FPS
+        // Simulate a 60 FPS frame rate
         thread::sleep(Duration::from_millis(16));
     }
 

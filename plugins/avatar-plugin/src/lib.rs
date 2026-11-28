@@ -24,9 +24,9 @@ static FIRST_RENDER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBo
 /// Frame counter for the periodic render log.
 static FRAME_COUNT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
-/// Кэш текстур для предотвращения повторной загрузки
+/// Texture cache, so images are not loaded twice
 struct TextureCache {
-    /// Карта путь -> текстура OBS (raw pointer)
+    /// Map of path -> OBS texture (raw pointer)
     textures: HashMap<PathBuf, *mut obs_sys_rs::gs_texture_t>,
 }
 
@@ -44,8 +44,8 @@ impl TextureCache {
         }
     }
 
-    /// Получить текстуру или создать новую из `ImageData`
-    /// Должно вызываться только в графическом контексте (`video_render`)
+    /// Returns the texture, creating it from `ImageData` if needed
+    /// Must only be called in the graphics context (`video_render`)
     fn get_or_create(&mut self, image: &ImageData) -> Option<*mut obs_sys_rs::gs_texture_t> {
         if !self.textures.contains_key(&image.path) {
             // SAFETY: callers are inside the graphics context (see above), and
@@ -73,7 +73,7 @@ impl TextureCache {
         self.textures.get(&image.path).copied()
     }
 
-    /// Очистить кэш
+    /// Clears the cache
     fn clear(&mut self) {
         // SAFETY: every pointer in the map came from `gs_texture_create` and is
         // destroyed exactly once, as `drain` removes it.
@@ -91,52 +91,52 @@ impl Drop for TextureCache {
     }
 }
 
-/// Главный источник аватара
+/// The avatar source
 #[allow(dead_code)] // a few fields are state held for OBS lifetime guarantees and aren't read directly
 struct AvatarSource {
     /// Weak handle to our own source: a strong `SourceRef` here would keep
     /// the source alive forever.
     source: WeakSourceRef,
 
-    /// Avatar loader с кэшированием
+    /// Avatar loader with caching
     loader: AvatarLoader,
 
-    /// Кэш текстур OBS
+    /// OBS texture cache
     texture_cache: TextureCache,
 
-    /// Загруженный аватар
+    /// The loaded avatar
     avatar: Option<Avatar>,
 
-    /// Текущий активный режим
+    /// The active mode
     current_mode: String,
 
-    /// Текущее выражение лица (None = нет лица)
+    /// The current facial expression (None = no face)
     current_face: Option<String>,
 
-    /// Состояние рук (левая и правая): текущий кадр анимации
+    /// Hand state (left and right): current animation frame
     left_hand_frame: usize,
     right_hand_frame: usize,
 
-    /// Нажатые клавиши (для анимации)
+    /// Pressed keys (for animation)
     pressed_keys: std::collections::HashSet<String>,
 
-    /// Текущий уровень аудио (0.0 - 1.0)
+    /// Current audio level (0.0 - 1.0)
     audio_level: f32,
 
-    /// Флаг для определения, говорит ли аватар
+    /// Whether the avatar is talking
     is_speaking: bool,
 
-    /// Порог для определения речи
+    /// Threshold for detecting speech
     speech_threshold: f32,
 
     /// Path to `avatar_config.json`
     avatar_path: PathBuf,
 
-    /// Ширина и высота canvas
+    /// Canvas width and height
     width: u32,
     height: u32,
 
-    /// Input capture для перехвата клавиш (только для Wayland)
+    /// Input capture for keys (Wayland only)
     #[cfg(all(target_os = "linux", feature = "wayland"))]
     input_capture: Option<input_capture::InputCapture>,
 }
@@ -156,7 +156,7 @@ impl Sourceable for AvatarSource {
     ) -> Result<Self, CreateError> {
         let settings = &create.settings;
 
-        // Получаем путь к директории аватара
+        // Get the avatar directory path
         let avatar_path = settings.get::<Cow<'_, str>>(c"avatar_path").map_or_else(
             || PathBuf::from("./assets/bongo_cat"),
             |s| PathBuf::from(s.as_ref()),
@@ -171,7 +171,7 @@ impl Sourceable for AvatarSource {
             .get::<Cow<'_, str>>(c"mode")
             .map_or_else(|| "keyboard".to_string(), |s| s.to_string());
 
-        // Загружаем аватар из конфиг-файла
+        // Load the avatar from its config file
         let avatar = if avatar_path.is_file() {
             println!("Loading avatar from config file: {}", avatar_path.display());
             match Avatar::load_from_config(&avatar_path) {
@@ -182,7 +182,7 @@ impl Sourceable for AvatarSource {
                     println!("\tFace images: {} loaded", av.face_images.len());
                     println!("\tModes loaded: {}", av.modes.len());
 
-                    // Детальная информация о текущем режиме
+                    // Details of the current mode
                     if let Some(mode) = av.get_mode(&current_mode) {
                         println!("\n  Current mode '{current_mode}' details:");
                         let current_face: Option<String> = None; // This variable is not used elsewhere, so it's fine to define it here.
@@ -247,7 +247,7 @@ impl Sourceable for AvatarSource {
             texture_cache: TextureCache::new(),
             avatar,
             current_mode,
-            current_face: None, // По умолчанию нет лица,
+            current_face: None, // No face by default
             left_hand_frame: 0,
             right_hand_frame: 0,
             pressed_keys: std::collections::HashSet::new(),
@@ -304,14 +304,14 @@ impl GetPropertiesSource for AvatarSource {
             PathProp::new(PathType::File),
         );
 
-        // Текущий режим (текстовое поле)
+        // Current mode (text field)
         properties.add(
             c"mode",
             c"Current Mode (e.g., keyboard, standard)",
             TextProp::new(TextType::Default),
         );
 
-        // Размеры canvas
+        // Canvas size
         properties.add(
             c"width",
             c"Canvas Width",
@@ -324,7 +324,7 @@ impl GetPropertiesSource for AvatarSource {
             NumberProp::new_int().with_range(100u32..=2160),
         );
 
-        // Порог для определения речи
+        // Threshold for detecting speech
         properties.add(
             c"speech_threshold",
             c"Speech Detection Threshold",
@@ -333,7 +333,7 @@ impl GetPropertiesSource for AvatarSource {
                 .with_slider(),
         );
 
-        // Скорость анимации
+        // Animation speed
         properties.add(
             c"animation_speed",
             c"Animation Speed",
@@ -348,15 +348,15 @@ impl GetPropertiesSource for AvatarSource {
 
 impl UpdateSource for AvatarSource {
     fn update(&mut self, settings: &mut DataObj, _context: &mut GlobalContext) {
-        // Обновляем путь к аватару и перезагружаем если изменился
+        // Update the avatar path and reload it if it changed
         if let Some(path) = settings.get::<Cow<'_, str>>(c"avatar_path") {
             let new_path = PathBuf::from(path.as_ref());
             if new_path != self.avatar_path {
                 self.avatar_path.clone_from(&new_path);
-                // Очищаем кэш текстур
+                // Clear the texture cache
                 self.texture_cache.clear();
 
-                // Перезагружаем аватар
+                // Reload the avatar
                 self.avatar = if new_path.is_file() {
                     Avatar::load_from_config(&new_path).ok()
                 } else if new_path.is_dir() {
@@ -371,7 +371,7 @@ impl UpdateSource for AvatarSource {
             }
         }
 
-        // Обновляем текущий режим
+        // Update the current mode
         if let Some(mode) = settings.get::<Cow<'_, str>>(c"mode") {
             self.current_mode = mode.to_string();
         }
@@ -392,7 +392,7 @@ impl UpdateSource for AvatarSource {
 
 impl VideoTickSource for AvatarSource {
     fn video_tick(&mut self, _seconds: f32) {
-        // Опрашиваем input capture (Wayland)
+        // Poll input capture (Wayland)
         #[cfg(all(target_os = "linux", feature = "wayland"))]
         if let Some(ref mut capture) = self.input_capture {
             let events = capture.poll();
@@ -402,7 +402,7 @@ impl VideoTickSource for AvatarSource {
                         println!("🎹 Key PRESSED: {key} (0x{key:04X})");
                         self.pressed_keys.insert(key.to_string());
 
-                        // Показываем распространенные клавиши
+                        // Name common keys
                         match key {
                             1 => println!("   → ESC"),
                             28 => println!("   → ENTER"),
@@ -424,17 +424,17 @@ impl VideoTickSource for AvatarSource {
             }
         }
 
-        // Обновляем состояние речи на основе уровня аудио
+        // Update the talking state from the audio level
         self.is_speaking = self.audio_level > self.speech_threshold;
 
-        // TODO: Анимация рук на основе нажатых клавиш
-        // TODO: Анимация рта при речи
+        // TODO: animate hands from pressed keys
+        // TODO: animate the mouth while talking
     }
 }
 
 impl VideoRenderSource for AvatarSource {
     fn video_render(&mut self, _context: &mut GlobalContext, _render: &mut VideoRenderContext) {
-        // Деструктуризация для раздельного заимствования полей
+        // Destructure to borrow fields separately
         let Self {
             texture_cache,
             avatar,
@@ -460,7 +460,7 @@ impl VideoRenderSource for AvatarSource {
             return;
         };
 
-        // Отладочный вывод один раз
+        // Debug output, once
         if FIRST_RENDER.load(std::sync::atomic::Ordering::Relaxed) {
             println!("\n=== AVATAR RENDERING ===");
             println!("Mode: {current_mode}");
@@ -479,19 +479,19 @@ impl VideoRenderSource for AvatarSource {
             FIRST_RENDER.store(false, std::sync::atomic::Ordering::Relaxed);
         }
 
-        // Хелпер для рисования спрайта
-        // Изолируем unsafe в отдельную функцию для ясности
+        // Helper that draws a sprite
+        // Keeps the unsafe code in one function for clarity
         let draw_sprite = |texture_cache: &mut TextureCache, image: &ImageData, x: f32, y: f32| {
             if let Some(tex_ptr) = texture_cache.get_or_create(image) {
-                // Unsafe блок изолирован и понятен что делает
+                // The unsafe block is isolated and its purpose is clear
                 // Sprite positions are small, in-frame pixel offsets.
                 #[allow(clippy::cast_possible_truncation)]
                 let (x, y) = (x as i32, y as i32);
                 // SAFETY: called from `video_render`, i.e. inside the graphics
                 // context, with a texture this cache created and still owns.
                 unsafe {
-                    // ✅ ИСПОЛЬЗУЕМ obs_source_draw КАК В C++ ВЕРСИИ
-                    // Это правильный способ для source (не filter)
+                    // Uses obs_source_draw, like the C++ version
+                    // This is the right call for a source (not a filter)
                     obs_sys_rs::obs_source_draw(
                         tex_ptr, x,     // x position
                         y,     // y position
@@ -503,88 +503,88 @@ impl VideoRenderSource for AvatarSource {
             }
         };
 
-        // ===== РЕНДЕРИМ ВСЕ СЛОИ (безопасная логика) =====
+        // ===== Render every layer (safe logic) =====
 
-        // 1. Отрисовка фона
+        // 1. Background
         if let Some(ref bg) = mode.background {
             draw_sprite(texture_cache, bg, 0.0, 0.0);
         }
 
-        // 2. Отрисовка тела кота
+        // 2. The cat's body
         if let Some(ref cat) = mode.cat_background {
             draw_sprite(texture_cache, cat, 0.0, 0.0);
         }
 
-        // 3. Отрисовка лица
+        // 3. The face
         if let Some(face_name) = current_face
             && let Some(face) = avatar.face_images.get(face_name)
         {
             draw_sprite(texture_cache, face, 0.0, 0.0);
         }
 
-        // 4. Отрисовка нажатых клавиш (перед руками, чтобы руки были сверху)
+        // 4. Pressed keys (before the hands, so the hands are on top)
         for (key_str, key_image) in &mode.key_images {
-            // Пытаемся распарсить строку ключа как keycode
+            // Try to parse the key string as a keycode
             if let Ok(key_code) = key_str.parse::<u32>() {
-                // Проверяем, нажата ли эта клавиша
+                // Check whether this key is pressed
                 if pressed_keys.contains(&key_code.to_string()) {
                     draw_sprite(texture_cache, key_image, 0.0, 0.0);
                 }
             }
         }
 
-        // 5. Определяем, какие руки нажаты и какие кадры использовать
+        // 5. Work out which hands are pressing and which frames to use
         let mut left_hand_pressed_key: Option<u32> = None;
         let mut right_hand_pressed_key: Option<u32> = None;
 
-        // Проверяем все нажатые клавиши
+        // Check every pressed key
         for key_str in pressed_keys.iter() {
             if let Ok(key_code) = key_str.parse::<u32>() {
-                // Проверяем левую руку
+                // Check the left hand
                 if mode.left_hand_key_frames.contains_key(&key_code) {
                     left_hand_pressed_key = Some(key_code);
                 }
 
-                // Проверяем правую руку
+                // Check the right hand
                 if mode.right_hand_key_frames.contains_key(&key_code) {
                     right_hand_pressed_key = Some(key_code);
                 }
             }
         }
 
-        // 6. Отрисовка левой руки с анимацией нажатия клавиш
+        // 6. Left hand, animated by key presses
         if let Some(ref hand) = mode.left_hand {
-            // Если есть нажатая клавиша с кадром анимации, используем его
+            // Use the animation frame of a pressed key, if any
             if let Some(key_code) = left_hand_pressed_key {
                 if let Some(frame_image) = mode.left_hand_key_frames.get(&key_code) {
                     draw_sprite(texture_cache, frame_image, 0.0, 0.0);
                 } else {
-                    // Fallback на поднятую руку
+                    // Fall back to the raised hand
                     draw_sprite(texture_cache, &hand.up_image, 0.0, 0.0);
                 }
             } else {
-                // Рука поднята (нет нажатых клавиш)
+                // Hand raised (no key pressed)
                 draw_sprite(texture_cache, &hand.up_image, 0.0, 0.0);
             }
         }
 
-        // 7. Отрисовка правой руки с анимацией нажатия клавиш
+        // 7. Right hand, animated by key presses
         if let Some(ref hand) = mode.right_hand {
-            // Если есть нажатая клавиша с кадром анимации, используем его
+            // Use the animation frame of a pressed key, if any
             if let Some(key_code) = right_hand_pressed_key {
                 if let Some(frame_image) = mode.right_hand_key_frames.get(&key_code) {
                     draw_sprite(texture_cache, frame_image, 0.0, 0.0);
                 } else {
-                    // Fallback на поднятую руку
+                    // Fall back to the raised hand
                     draw_sprite(texture_cache, &hand.up_image, 0.0, 0.0);
                 }
             } else {
-                // Рука поднята (нет нажатых клавиш)
+                // Hand raised (no key pressed)
                 draw_sprite(texture_cache, &hand.up_image, 0.0, 0.0);
             }
         }
 
-        // Отладочный вывод (реже)
+        // Debug output (less often)
         let frame = FRAME_COUNT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         if frame.is_multiple_of(300) {
             println!("✓ Rendered frame {frame}");
@@ -598,7 +598,7 @@ impl KeyClickSource for AvatarSource {
             return;
         };
 
-        // Простой маппинг vkey -> string
+        // Simple vkey -> string mapping
         let key_str = match event.native_vkey {
             // 0-9 and A-Z are their ASCII codes.
             48..=57 | 65..=90 => char::from_u32(event.native_vkey).map_or_else(
@@ -611,10 +611,10 @@ impl KeyClickSource for AvatarSource {
         };
 
         if pressed {
-            // Добавляем в набор нажатых клавиш
+            // Add to the set of pressed keys
             self.pressed_keys.insert(key_str.clone());
 
-            // Логика переключения лиц по клавишам 1-4
+            // Switch faces with keys 1-4
             let face_id = match key_str.as_str() {
                 "1" => Some("f1"),
                 "2" => Some("f2"),
@@ -624,7 +624,7 @@ impl KeyClickSource for AvatarSource {
             };
 
             if let Some(fid) = face_id {
-                // Проверяем существует ли такое лицо
+                // Check that the face exists
                 if avatar.face_images.contains_key(fid) {
                     println!("Switching to face: {fid}");
                     self.current_face = Some(fid.to_string());
@@ -634,20 +634,20 @@ impl KeyClickSource for AvatarSource {
                 self.current_face = None;
             }
 
-            // Проверяем, есть ли это выражение лица (из конфига)
+            // Check whether this is a facial expression (from the config)
             if let Some(_face_img) = avatar.get_face_by_key(&key_str) {
                 self.current_face = Some(key_str.clone());
             }
 
-            // Проверяем, есть ли это клавиша в текущем режиме
+            // Check whether this key belongs to the current mode
             if let Some(mode) = avatar.get_mode(&self.current_mode)
                 && let Some(_key_img) = mode.key_images.get(&key_str)
             {
-                // TODO: Показать анимацию нажатия клавиши
-                // TODO: Анимировать руки
+                // TODO: show the key press animation
+                // TODO: animate the hands
             }
         } else {
-            // Убираем из набора нажатых клавиш
+            // Remove from the set of pressed keys
             self.pressed_keys.remove(&key_str);
         }
     }
@@ -665,10 +665,10 @@ impl MouseClickSource for AvatarSource {
             return;
         }
 
-        // TODO: Добавить логику реакции на клики мыши
+        // TODO: react to mouse clicks
         match button {
-            // Left: например, показать указывающий жест (self.point_gesture());
-            // Right: другая реакция.
+            // Left: e.g. show a pointing gesture (self.point_gesture());
+            // Right: a different reaction.
             MouseButton::Left | MouseButton::Right | MouseButton::Middle => {}
         }
     }
@@ -676,7 +676,7 @@ impl MouseClickSource for AvatarSource {
 
 impl MouseMoveSource for AvatarSource {
     fn mouse_move(&mut self, _event: obs_sys_rs::obs_mouse_event, _leave: bool) {
-        // TODO: Добавить логику отслеживания мыши глазами аватара
+        // TODO: make the avatar's eyes follow the mouse
         // let mouse_x = event.x;
         // let mouse_y = event.y;
 
@@ -684,14 +684,14 @@ impl MouseMoveSource for AvatarSource {
     }
 }
 
-// impl FilterAudioSource для обработки аудио входа
-// Если вы хотите, чтобы это был фильтр, а не источник
-// Раскомментируйте этот блок и измените get_type() на SourceType::Filter
+// impl FilterAudioSource to process audio input
+// If this should be a filter instead of a source,
+// uncomment this block and change get_type() to SourceType::Filter
 
 /*
 impl FilterAudioSource for AvatarSource {
     fn filter_audio(&mut self, audio: &mut AudioDataContext) {
-        // Вычисляем уровень аудио для определения речи
+        // Compute the audio level to detect speech
         if let Some(channel_data) = audio.get_channel_as_mut_slice(0) {
             let mut sum = 0.0;
             for sample in channel_data.iter() {
