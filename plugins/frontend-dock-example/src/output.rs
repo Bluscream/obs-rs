@@ -252,6 +252,12 @@ impl GetNameOutput for EncodedOutput {
     }
 }
 
+impl GetTotalBytesOutput for EncodedOutput {
+    fn get_total_bytes(&self) -> u64 {
+        self.stats.bytes
+    }
+}
+
 impl EncodedPacketOutput for EncodedOutput {
     fn encoded_packet(&mut self, packet: &EncodedPacketView<'_>) {
         self.stats.bytes += packet.data().len() as u64;
@@ -308,6 +314,7 @@ pub fn register(load: &mut obs_rs::module::LoadContext) {
         .with_flags(OBS_OUTPUT_AUDIO)
         .enable_get_name()
         .enable_encoded_packet()
+        .enable_get_total_bytes()
         .build();
     load.register_output(encoded);
     // `RawAudio2Output` is implemented above; enabling it would make the
