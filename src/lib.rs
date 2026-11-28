@@ -183,6 +183,8 @@ pub mod service;
 pub mod source;
 /// String helpers for interop with OBS C strings.
 pub mod string;
+/// Running closures on libobs task queues, e.g. on the UI thread.
+pub mod task;
 /// The libobs version a plugin was compiled against and the one it runs in.
 pub mod version;
 
