@@ -89,6 +89,9 @@ fn toggle_recording() -> String {
 }
 
 fn toggle_replay_buffer() -> String {
+    if frontend::replay_buffer_output().is_none() {
+        return REPLAY_DISABLED.to_owned();
+    }
     toggle(
         frontend::replay_buffer_active(),
         frontend::replay_buffer_start,
@@ -117,24 +120,30 @@ fn toggle_streaming() -> String {
     )
 }
 
+const REPLAY_DISABLED: &str = "The replay buffer is disabled in Settings > Output.";
+
 fn save_replay() -> String {
+    if frontend::replay_buffer_output().is_none() {
+        return REPLAY_DISABLED.to_owned();
+    }
     frontend::replay_buffer_save();
     "Replay save requested (needs an active replay buffer).".to_owned()
 }
 
 fn toggle_pause() -> String {
-    // OBS ignores pause requests it cannot honour (no recording, or a setup
-    // whose output cannot pause), so say why instead of failing silently.
-    match frontend::recording_output() {
-        Some(output) if frontend::recording_active() && !output.can_pause() => {
-            "This recording cannot be paused (encoder/format).".to_owned()
-        }
-        Some(_) if frontend::recording_active() => {
-            let pause = !frontend::recording_paused();
-            frontend::recording_pause(pause);
-            format!("Recording pause({pause}) requested.")
-        }
-        _ => "Not recording.".to_owned(),
+    if !frontend::recording_active() {
+        return "Not recording.".to_owned();
+    }
+    // OBS silently ignores the request when it considers the recording not
+    // pausable, so read the state back instead of assuming it changed.
+    let pause = !frontend::recording_paused();
+    frontend::recording_pause(pause);
+    if frontend::recording_paused() == pause {
+        format!("Recording paused: {pause}.")
+    } else {
+        "OBS ignored the request: this recording is not pausable \
+         (e.g. it shares the stream encoder)."
+            .to_owned()
     }
 }
 
@@ -227,7 +236,11 @@ fn cycle_transition() -> String {
 fn toggle_preview() -> String {
     let enable = !frontend::preview_enabled();
     frontend::set_preview_enabled(enable);
-    format!("Preview rendering {enable}.")
+    if frontend::preview_enabled() == enable {
+        format!("Preview rendering {enable}.")
+    } else {
+        "OBS keeps the preview on in studio mode.".to_owned()
+    }
 }
 
 fn open_projector() -> String {
