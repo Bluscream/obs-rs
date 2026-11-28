@@ -49,6 +49,23 @@ sources, in order: `OBS_LIBRARY_MAJOR_VER` env var (always honored); on Linux
 `Info.plist` of the OBS install; on Windows the `DisplayVersion` value under
 the OBS Studio uninstall registry key.
 
+### Breaking changes in this fork
+
+Compared with upstream, these APIs changed incompatibly (each fixed a crash or leak found on
+OBS 33.0.3):
+
+- `OutputRef::new`, `ServiceRef::new` and `ServiceRef::new_private` borrow their settings
+  (`&DataObj`) instead of taking them by value; before, the settings were released before
+  libobs read them.
+- `Serviceable::create` no longer receives a `ServiceRef`: libobs calls it before the service
+  can be referenced.
+- `frontend::tbar_position()` returns `Option<i32>` (`None` outside studio mode);
+  `set_tbar_position` / `release_tbar` return `false` outside studio mode. The range is
+  `0..=1023`.
+- `AsyncVideoSource` / `AsyncAudioSource` hold a weak reference; once the source is destroyed
+  their pushes return `Error::NulPointer`, so worker threads can stop.
+- `Vec2` / `Vec3` / `Vec4`: `dot`, `len` and `close` take `&self`.
+
 ## Repository layout
 
 | Path                     | Description                                      |
@@ -56,7 +73,7 @@ the OBS Studio uninstall registry key.
 | `/`                      | `obs-rs` — the safe Rust wrapper crate           |
 | `/obs-sys-rs`            | Raw `bindgen` bindings against `<obs/obs.h>`     |
 | `/plugins/avatar-plugin` | Renders an avatar driven by keyboard/mouse input |
-| `/plugins/frontend-dock-example` | Qt dock (via `qtrs`) + frontend streaming events |
+| `/plugins/frontend-dock-example` | Kitchen-sink example: Qt dock (via `qtrs`) exercising the frontend API and SDK |
 | `/scripts`               | Python helper (`obsws-python`) that drives OBS over obs-websocket |
 | `/cross/windows`         | Cross-compiling plugins for Windows x64 from Linux ([README](cross/windows/README.md)) |
 

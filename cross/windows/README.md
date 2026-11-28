@@ -31,7 +31,9 @@ docker run --rm -v "$PWD":/src -w /src \
 The `obs-sys-rs/obs-v33` submodule must be checked out. `PLUGIN` selects the package
 (default `frontend-dock-example`), `QT_VERSION` the Qt release. For an OBS 32 target, pass
 `--no-default-features --features obs-32` as arguments to `build.sh` and set
-`OBS_LIBRARY_MAJOR_VER=32`.
+`OBS_LIBRARY_MAJOR_VER=32` and `QT_VERSION=6.8.3`. By default `build.sh` targets OBS 33
+(`OBS_LIBRARY_MAJOR_VER=33`, `QT_VERSION=6.11.1`) and always runs bindgen
+(`DONT_USE_GENERATED_BINDINGS=true`).
 
 The result is `target/windows-dist/<module>/`, laid out for OBS's per-machine plugin directory:
 

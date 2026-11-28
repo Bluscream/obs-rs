@@ -1,10 +1,35 @@
 # frontend-dock-example
 
-A minimal OBS Studio plugin that
+The kitchen-sink example of obs-rs for OBS Studio 33: one plugin that exercises as much of
+the SDK as possible, so a single click test covers the API against a real OBS.
 
-- registers a dock ("Rust Dock Example") built from [`qtrs`](https://crates.io/crates/qtrs)
-  widgets: a status label and a button that shows the configured stream server, and
-- logs the frontend's streaming and recording lifecycle events.
+- **Dock** "Rust Dock Example", built from [`qtrs`](https://crates.io/crates/qtrs) widgets: a
+  status label and 26 buttons in two columns. Each button calls one part of the frontend API
+  and reports in the label what OBS actually did (not just that it was requested):
+  - outputs: start/stop streaming, recording (pause/resume, chapter, split file), replay
+    buffer (save replay), virtual camera; show the stream server (never the key)
+  - scenes and studio mode: next scene, studio mode, preview next scene + transition (T-bar),
+    cycle transition and duration, preview rendering, windowed projector
+  - frontend misc: screenshot, deferred save, video reset, add/remove a canvas, API tour
+  - SDK types: a kitchen sink source and filter, raw and encoded outputs, encoder probes and
+    a kitchen sink service
+- **Event log:** every frontend event (streaming, recording, scenes, exit, …) goes to the OBS log.
+
+| Module         | What it registers or does                                  |
+| -------------- | ---------------------------------------------------------- |
+| `dock.rs`      | the dock widgets and button layout                         |
+| `actions.rs`   | the button handlers (frontend API calls)                   |
+| `tour.rs`      | "Run API tour": read-only calls, results in the OBS log    |
+| `source.rs`, `filter.rs`, `push.rs` | kitchen sink source/filter, async push handles |
+| `output.rs`, `encoder.rs`, `service.rs` | raw/encoded outputs, encoder and service probes |
+
+Some buttons depend on OBS's state and say so instead of failing silently: pause needs a
+recording with its own encoder, the preview stays on in studio mode, and the replay buffer
+must be enabled in **Settings → Output**.
+
+> [!WARNING]
+> "Start/stop streaming" streams to whatever server is configured in OBS. Point OBS at a
+> test server first.
 
 ## Build
 
@@ -24,8 +49,8 @@ and restart OBS. The Linux install has not been tested yet; check the OBS log's
 
 For Windows, cross-compile from Linux with [`cross/windows`](../../cross/windows/README.md) and
 copy `target/windows-dist/frontend_dock_example` into `%ProgramData%\obs-studio\plugins\`.
-The Windows build loads in OBS 32.1.2 (Qt 6.8.3) and 33.0.3 (Qt 6.11.1) and registers the
-**Rust Dock Example** dock (Docks menu).
+Tested on Windows with OBS 33.0.3 (Qt 6.11.1): every button clicked, no crashes. Open the dock
+from the **Docks** menu.
 
 ## Notes
 
