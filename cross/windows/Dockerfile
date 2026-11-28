@@ -11,6 +11,7 @@ RUN apt-get update \
  && python3 -m venv /opt/aqt && /opt/aqt/bin/pip install --no-cache-dir \
       "aqtinstall @ git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4" \
  && rustup target add x86_64-pc-windows-msvc \
+ && rustup component add clippy \
  && cargo install --locked cargo-xwin \
  && rm -rf /usr/local/cargo/registry /usr/local/cargo/git
 ENV PATH=/opt/aqt/bin:$PATH

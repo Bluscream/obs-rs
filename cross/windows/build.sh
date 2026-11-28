@@ -57,6 +57,8 @@ export OBS_LIBRARY_MAJOR_VER=${OBS_LIBRARY_MAJOR_VER:-33} DONT_USE_GENERATED_BIN
 export RUSTFLAGS="${RUSTFLAGS:-} -L native=$PWD/$implib_dir"
 XWIN_CMD=${XWIN_CMD:-build}
 if [[ $XWIN_CMD != build ]]; then
+  # Images built before the Dockerfile added clippy lack it; a no-op otherwise.
+  [[ $XWIN_CMD != clippy ]] || rustup component add clippy
   exec cargo xwin "$XWIN_CMD" --release --target "$TARGET" -p "$PLUGIN" "$@"
 fi
 cargo xwin build --release --target "$TARGET" -p "$PLUGIN" "$@"
