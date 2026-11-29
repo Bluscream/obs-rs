@@ -184,8 +184,9 @@ pub trait VideoRenderSource: Sized {
 /// Renders a composite source's audio from its children, once per audio
 /// tick on the audio thread.
 ///
-/// Enabling it registers the source as composite (`OBS_SOURCE_COMPOSITE`).
-/// Write audio through the context, e.g.
+/// Enabling it registers the source as an audio source (`OBS_SOURCE_AUDIO`),
+/// with its own mixer strip, filters and monitoring controls. Write audio
+/// through the context, e.g.
 /// [`AudioRenderContext::forward_child`]; write nothing to stay silent.
 ///
 /// Enable with

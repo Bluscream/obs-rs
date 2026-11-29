@@ -795,12 +795,10 @@ impl<D: Sourceable> SourceInfoBuilder<D> {
             self.info.output_flags |= OBS_SOURCE_VIDEO;
         }
 
-        // libobs only calls `audio_render` for composite sources, and refuses
-        // to register a composite source that also sets `OBS_SOURCE_AUDIO`
-        // ("Composite sources cannot be audio sources").
-        if self.info.audio_render.is_some() {
-            self.info.output_flags |= OBS_SOURCE_COMPOSITE;
-        } else if self.info.filter_audio.is_some() {
+        // A source with its own `audio_render` produces normal output audio,
+        // so it gets the mixer strip, filters and monitoring controls. It is
+        // not a libobs composite (composites cannot also be audio sources).
+        if self.info.audio_render.is_some() || self.info.filter_audio.is_some() {
             self.info.output_flags |= OBS_SOURCE_AUDIO;
         }
 

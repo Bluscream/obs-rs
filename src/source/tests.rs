@@ -65,15 +65,14 @@ mod flag_tests {
         fn audio_render(&mut self, _audio: &mut AudioRenderContext) {}
     }
 
-    /// Regression: libobs refuses to register a composite source that also
-    /// sets `OBS_SOURCE_AUDIO`.
+    /// A source with its own audio callback has a normal OBS audio mixer strip.
     #[test]
-    fn audio_render_makes_a_composite_not_an_audio_source() {
+    fn audio_render_registers_as_an_audio_source() {
         let info = SourceInfoBuilder::<Composite>::new()
             .enable_audio_render()
             .build();
         let flags = info.info.output_flags;
-        assert_ne!(flags & OBS_SOURCE_COMPOSITE, 0);
-        assert_eq!(flags & OBS_SOURCE_AUDIO, 0);
+        assert_eq!(flags & OBS_SOURCE_COMPOSITE, 0);
+        assert_ne!(flags & OBS_SOURCE_AUDIO, 0);
     }
 }
